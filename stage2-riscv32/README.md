@@ -1,0 +1,116 @@
+# 阶段二：StarryOS 移植到 riscv32
+
+> 目标：先在 QEMU riscv32 上把 StarryOS 跑进 shell，再上 ESP32-S31。
+> 状态（2026-12-09）：**riscv64 基线已跑通**，riscv32 适配未开始。
+
+## 一、已完成：QEMU riscv64 基线
+
+### 环境
+
+| 项 | 值 |
+|---|---|
+| 宿主 | WSL2 Ubuntu 22.04 |
+| StarryOS | commit `2e075ac`（main），clone 在 `~/starry-esp32s31/StarryOS` |
+| QEMU（riscv64） | 11.1.4，装在 `~/.local/bin` |
+| QEMU（riscv32） | 6.2.0（系统自带，偏旧，第二阶段后期要升级） |
+| 交叉工具链 | `~/starry-work/toolchains/riscv64-linux-musl-cross` |
+| Rust | rustup 已装 `nightly-2026-02-25`（StarryOS 的 `rust-toolchain.toml` 指定） |
+| 其他依赖 | clang 14、cmake 3.22、gcc、make |
+
+环境脚本：`~/starry-esp32s31/starry-env.sh`
+
+```bash
+export PATH="$HOME/starry-work/toolchains/riscv64-linux-musl-cross/bin:$PATH"
+export RUSTFLAGS="-A warnings"
+```
+
+### 步骤与结果
+
+```bash
+source ~/starry-esp32s31/starry-env.sh
+cd ~/starry-esp32s31/StarryOS
+make rootfs   # 下载 rootfs-riscv64.img（1.0 GB）
+make build    # 35.16 秒完成
+make run      # QEMU 启动
+```
+
+启动输出（节选）：
+
+```
+arch = riscv64
+platform = riscv64-qemu-virt
+target = riscv64gc-unknown-none-elf
+build_mode = release
+
+Welcome to Starry OS!
+SHLVL=1
+HOME=/root
+PWD=/
+
+Use apk to install packages.
+
+starry:~#
+```
+
+`make run` 是交互式的，退出 QEMU 按 `Ctrl+A` 再按 `X`。
+
+### 顺带清理
+
+`~/starry-work/StarryOS`（项目三阶段 0 跑 1A 用过的旧 clone）里的 `target` 构建缓存和编译产物已删除，1.3 GB 降到 56 MB，源码和 git 历史保留。
+
+## 二、riscv32 适配的技术路径
+
+### 摸底结论
+
+1. **工具链有现成 target**：nightly-2026-02-25 的 rustup 里能列到 `riscv32imafc-unknown-none-elf`，正好匹配 S31 的 `rv32imafc`，不用自己造 target。目前未安装，需要 `rustup target add`。
+2. **ARCH 分支写死**：`make/platform.mk` 只认 `x86_64`、`riscv64`、`aarch64`、`loongarch64`，加 riscv32 要改这个文件。
+3. **平台包是外部 crate**：默认平台用 crates.io 上的 `axplat-riscv64-qemu-virt`，通过 `cargo axplat info` 解析配置。`PLAT_CONFIG` 支持显式指定配置文件，`MYPLAT` 支持换平台包，这两个是 riscv32 的入口。
+4. **没有 riscv32 平台包**：需要照 `axplat-riscv64-qemu-virt` 写一个 `axplat-riscv32-qemu-virt`，内容包括：
+   - Sv32 两级页表（10 + 10 + 12 位，32 位 PTE）
+   - CLINT 定时器
+   - 8250 串口（QEMU virt）
+   - 启动入口和内存布局
+5. **64 位假设**：StarryOS 内核和依赖里写死的 64 位地址宽度、原子操作、syscall ABI 要逐个改。用编译器报错驱动，不靠人工找。
+
+### 平台包结构参考
+
+现有依赖的写法（`Cargo.toml`）：
+
+```toml
+[dependencies.axplat-riscv64-visionfive2]
+version = "0.1.0-pre.1"
+features = ["fp-simd", "irq", "rtc"]
+optional = true
+```
+
+说明 axplat 系列是版本化发布的 crate，不是仓库内源码。riscv32 平台包大概率要走本地 path 依赖或自己的 fork。
+
+## 三、下一步实验
+
+1. 给工具链装 target：
+
+```bash
+rustup target add riscv32imafc-unknown-none-elf --toolchain nightly-2026-02-25
+```
+
+2. 在 `make/platform.mk` 里加 riscv32 分支，先指向一个占位平台配置，跑 `make ARCH=riscv32 build`，把编译器报的第一批错误收集下来。
+
+3. 那批错误就是后续工作的地图：预计会集中在地址宽度（`usize` 假设 64 位）、页表项定义、原子操作、以及 `riscv` crate 的寄存器位宽上。
+
+## 四、到 ESP32-S31 上板的差距
+
+| 环节 | QEMU virt（riscv32） | ESP32-S31 | 差距 |
+|---|---|---|---|
+| 中断控制器 | PLIC | **CLIC**，48 源，非向量 | 新写驱动 |
+| 定时器 | CLINT | esp32s31-mtimer @ 320 MHz | 新写驱动 |
+| 串口 | 8250 | 0x2038A000，非 8250 | 新写驱动 |
+| 内存起点 | 0x80000000 | PSRAM 0x50000000 + SRAM 0x2F000000 | 链接脚本和内存管理器重写 |
+| 启动 | QEMU 直接加载内核 | ESP-IDF bootloader → loader → OpenSBI → S-mode | 复用 annoyedmilk 链路，改内核格式 |
+| 缓存 | 无 | PSRAM cached/uncached 双视图 | DMA 和页表要处理一致性 |
+| 根文件系统 | rootfs 镜像挂载 | squashfs + UBIFS | 先用内存根文件系统，最后做 |
+
+## 五、参考
+
+- StarryOS 上游：https://github.com/Starry-OS/StarryOS
+- 阶段二的启动链参考：`docs/boot-chain.md`
+- S31 内存布局：`docs/memory-map.md`

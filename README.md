@@ -9,7 +9,7 @@
 | 阶段 | 内容 | 状态 |
 |---|---|---|
 | 阶段一 | 硬件准备、跑通社区 Linux、弄清启动链路与内存布局 | **完成（2026-12-09）** |
-| 阶段二 | StarryOS 补 riscv32 支持，QEMU 跑通，再上板 | 规划中 |
+| 阶段二 | StarryOS 补 riscv32 支持，QEMU 跑通，再上板 | **进行中**：QEMU riscv64 基线已跑通，riscv32 适配未开始 |
 | 阶段三 | DMA / 千兆网口 / 双核 SMP | 未开始 |
 
 阶段一的结论：板子上跑起了 annoyedmilk 的 Linux 7.3.7（Buildroot 2026.11，镜像 v1.0.0-rc3），串口进 shell，Wi-Fi 和 SSH 可用。启动链路和内存布局已用实机日志验证，见 `docs/`。
@@ -37,6 +37,8 @@
 │   ├── README.md           阶段一执行记录（命令、结果、踩坑）
 │   ├── logs/               串口原始日志（Wi-Fi 密码已脱敏）
 │   └── scripts/flash.ps1   烧录 / 备份 / 回退脚本
+├── stage2-riscv32/
+│   └── README.md           阶段二：riscv64 基线与 riscv32 适配路径
 └── README.md
 ```
 
