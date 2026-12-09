@@ -1,0 +1,95 @@
+﻿wpa_cli status
+Selected interface 'wlan0'
+wpa_state=SCANNING
+address=1c:29:04:d1:ff:1a
+root@esp32s31:~# cat /etc/wpa_supplicant.conf
+# wpa_supplicant configuration for wlan0.  Add a network:
+#   wpa_passphrase "<ssid>" "<passphrase>" >> /etc/wpa_supplicant.conf
+# For WPA3 or WPA2/WPA3 networks, the network block also needs
+# key_mgmt=WPA-PSK SAE and the passphrase as psk="...", not the hex PSK.
+# For WPA3 only, use key_mgmt=SAE with ieee80211w=2.
+ctrl_interface=/var/run/wpa_supplicant
+update_config=1
+# PMF when offered: without it, a WPA2/WPA3 router gave half of the TX rate.
+pmf=1
+network={
+	ssid="Zhijia-5G"
+	#psk="<redacted>"
+	psk=<redacted>
+}
+root@esp32s31:~# iw dev wlan0 scan | grep -E 'SSID|freq'
+	freq: 2412.0
+	SSID: TianKai_Marine_Tec_308
+		 * SSID List
+		 * center freq segment 1: 1
+		 * center freq segment 2: 0
+	freq: 2412.0
+	SSID: oraybox-AP
+		 * center freq segment 1: 1
+		 * center freq segment 2: 0
+	freq: 2422.0
+	SSID: Zhijia
+		HESSID: 00:00:00:00:00:00
+		 * center freq segment 1: 3
+		 * center freq segment 2: 0
+	freq: 2427.0
+	SSID: CU_Q6Mh
+		 * center freq segment 1: 0
+		 * center freq segment 2: 0
+	freq: 2432.0
+	SSID: TJU-NGS408
+		 * center freq segment 1: 5
+		 * center freq segment 2: 0
+	freq: 2447.0
+	SSID: Zhijia
+		HESSID: 00:00:00:00:00:00
+		 * center freq segment 1: 8
+		 * center freq segment 2: 0
+	freq: 2447.0
+	SSID: CU_kSPq
+		 * center freq segment 1: 0
+		 * center freq segment 2: 0
+	freq: 2432.0
+	SSID: DIRECT-2F-HP Laser 179fnw
+	freq: 2447.0
+	SSID: TJshuisheng
+		 * center freq segment 1: 8
+		 * center freq segment 2: 0
+	freq: 2462.0
+	SSID: TJshuisheng
+		 * center freq segment 1: 11
+		 * center freq segment 2: 0
+	freq: 2422.0
+	SSID: Zhijia
+		HESSID: 00:00:00:00:00:00
+		 * center freq segment 1: 3
+		 * center freq segment 2: 0
+	freq: 2442.0
+	SSID: Nakun
+		 * center freq segment 1: 7
+		 * center freq segment 2: 0
+	freq: 2452.0
+	SSID: Nakun
+		 * center freq segment 1: 9
+		 * center freq segment 2: 0
+	freq: 2462.0
+	SSID: DIRECT-9C-EPSON-B28716
+	freq: 2437.0
+	SSID: CU_Y3Se
+		 * center freq segment 1: 0
+		 * center freq segment 2: 0
+	freq: 2457.0
+	SSID: CU_7TuU
+		 * center freq segment 1: 10
+		 * center freq segment 2: 0
+	freq: 2457.0
+	SSID: CU_3MmH
+		 * center freq segment 1: 10
+		 * center freq segment 2: 0
+	freq: 2462.0
+	SSID: CU_FHh6
+		 * center freq segment 1: 0
+		 * center freq segment 2: 0
+root@esp32s31:~# logread | grep -i -E 'wpa|wlan' | tail -12
+-sh: logread: not found
+root@esp32s31:~# 

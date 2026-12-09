@@ -1,0 +1,14 @@
+﻿mkdir -p /root/.ssh && chmod 700 /root/.ssh
+root@esp32s31:~# echo 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCxbDc5/nW5hLUnsM/tl
+GIVO+Z7yL220HUxKMh/4DeyFBUY3yKsIuqhuW/MKLdy8W03T2ch1YXeXCyoAzrOyrsQ2+vN05TCHUt46
+WGZIKu2Hjo/DA5UQtI17XYMq6QxKws1wEaeeXTyOo2KPL4XoUAs2p0t+yin1a0KUROWPPiS0Umpv/RZe
+zKTPSX5+LTez6BJGWLpkjoOc4UG25veYTfVKepybxsmhaCDH2qfHsdua0GgpAnECBItRh7tte0dtuzr8
+fN66Lk5jO4oAjKTjouXSdmVeqcxC+LL88XCKQUsKP7YEp3D8TJ2tPO0GTkpWbUQJRXv26BevXLYZzvPM
+sU9L6/njIxlugp3AyOt3UrrpUOTDn36IWhn9EvzxXVWQ8rKEMwG15SuKCp1qHzR8t1nPxYSUt0Nwb20h
+sGvhUalxZV2uJ8T9uZNYdQlAfvWbGM+WUOVu4AxvlX7g864eq7pbr86HHZyS/q92XcMuZEC+CpLUKZ4o
+ilPPfks2U5u6Ss= purplemist@qq.com' >> /root/.ssh/authorized_keys
+root@esp32s31:~# chmod 600 /root/.ssh/authorized_keys && wc -l /root/.ssh/author
+ized_keys && cat /root/.ssh/authorized_keys
+1 /root/.ssh/authorized_keys
+ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCxbDc5/nW5hLUnsM/tlGIVO+Z7yL220HUxKMh/4DeyFBUY3yKsIuqhuW/MKLdy8W03T2ch1YXeXCyoAzrOyrsQ2+vN05TCHUt46WGZIKu2Hjo/DA5UQtI17XYMq6QxKws1wEaeeXTyOo2KPL4XoUAs2p0t+yin1a0KUROWPPiS0Umpv/RZezKTPSX5+LTez6BJGWLpkjoOc4UG25veYTfVKepybxsmhaCDH2qfHsdua0GgpAnECBItRh7tte0dtuzr8fN66Lk5jO4oAjKTjouXSdmVeqcxC+LL88XCKQUsKP7YEp3D8TJ2tPO0GTkpWbUQJRXv26BevXLYZzvPMsU9L6/njIxlugp3AyOt3UrrpUOTDn36IWhn9EvzxXVWQ8rKEMwG15SuKCp1qHzR8t1nPxYSUt0Nwb20hsGvhUalxZV2uJ8T9uZNYdQlAfvWbGM+WUOVu4AxvlX7g864eq7pbr86HHZyS/q92XcMuZEC+CpLUKZ4oilPPfks2U5u6Ss= purplemist@qq.com
+root@esp32s31:~# 

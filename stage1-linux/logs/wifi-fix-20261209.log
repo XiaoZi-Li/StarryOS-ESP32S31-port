@@ -1,0 +1,48 @@
+﻿sed -i '/^network={/,/^}/d' /etc/wpa_supplicant.conf
+root@esp32s31:~# wpa_passphrase "Zhijia" "<redacted>" >> /etc/wpa_supplicant.conf
+root@esp32s31:~# cat /etc/wpa_supplicant.conf
+# wpa_supplicant configuration for wlan0.  Add a network:
+#   wpa_passphrase "<ssid>" "<passphrase>" >> /etc/wpa_supplicant.conf
+# For WPA3 or WPA2/WPA3 networks, the network block also needs
+# key_mgmt=WPA-PSK SAE and the passphrase as psk="...", not the hex PSK.
+# For WPA3 only, use key_mgmt=SAE with ieee80211w=2.
+ctrl_interface=/var/run/wpa_supplicant
+update_config=1
+# PMF when offered: without it, a WPA2/WPA3 router gave half of the TX rate.
+pmf=1
+network={
+	ssid="Zhijia"
+	#psk="<redacted>"
+	psk=<redacted>
+}
+root@esp32s31:~# /etc/init.d/S40wifi restart
+wifi: wpa_supplicant on wlan0 with /etc/wpa_supplicant.conf
+root@esp32s31:~# wpa_cli status
+Selected interface 'wlan0'
+bssid=70:85:6c:77:a4:b0
+freq=2447
+ssid=Zhijia
+id=0
+mode=station
+max_nss_rx=1
+max_nss_tx=1
+channel_width=20
+pairwise_cipher=CCMP
+group_cipher=CCMP
+key_mgmt=WPA2-PSK
+wpa_state=COMPLETED
+ip_address=192.168.110.172
+address=1c:29:04:d1:ff:1a
+bss_max_idle_period=480
+root@esp32s31:~# iw dev wlan0 link
+Connected to 70:85:6c:77:a4:b0 (on wlan0)
+	SSID: Zhijia
+	freq: 2447.0
+	RX: 364581 bytes (1006 packets)
+	TX: 3745 bytes (24 packets)
+	signal: -40 dBm
+root@esp32s31:~# ip -4 addr show wlan0
+2: wlan0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast state UP qlen 1000
+    inet 192.168.110.172/24 brd 192.168.110.255 scope global wlan0
+       valid_lft forever preferred_lft forever
+root@esp32s31:~# 

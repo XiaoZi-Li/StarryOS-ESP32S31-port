@@ -1,0 +1,11 @@
+﻿wpa_passphrase "Zhijia-5G" "<redacted>" >> /etc/wpa_supplicant.co
+nf
+root@esp32s31:~# /etc/init.d/S40wifi restart
+wifi: wpa_supplicant on wlan0 with /etc/wpa_supplicant.conf
+root@esp32s31:~# iw dev wlan0 link
+Not connected.
+root@esp32s31:~# ip -4 addr show wlan0
+root@esp32s31:~# iwinfo 2>/dev/null; ip link show wlan0
+2: wlan0: <NO-CARRIER,BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast state DORMANT qlen 1000
+    link/ether 1c:29:04:d1:ff:1a brd ff:ff:ff:ff:ff:ff
+root@esp32s31:~# 

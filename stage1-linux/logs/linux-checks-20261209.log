@@ -1,0 +1,31 @@
+﻿uname -a
+Linux esp32s31 7.3.7 #1 PREEMPT Sat Dec  5 17:51:01 UTC 2026 riscv32 GNU/Linux
+root@esp32s31:~# cat /proc/meminfo | head -4
+MemTotal:          11896 kB
+MemFree:            1096 kB
+MemAvailable:       5056 kB
+Buffers:               0 kB
+root@esp32s31:~# df -h
+Filesystem                Size      Used Available Use% Mounted on
+/dev/root                 7.9M      7.9M         0 100% /rom
+devtmpfs                  5.7M         0      5.7M   0% /dev
+ubi0:data               572.0K     28.0K    496.0K   5% /overlay
+overlay                 572.0K     28.0K    496.0K   5% /
+tmpfs                     1.0M         0      1.0M   0% /dev/shm
+tmpfs                     2.0M     20.0K      2.0M   1% /tmp
+tmpfs                   512.0K     36.0K    476.0K   7% /run
+root@esp32s31:~# ip -4 addr show
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN qlen 1000
+    inet 127.0.0.1/8 scope host lo
+       valid_lft forever preferred_lft forever
+root@esp32s31:~# cat /sys/devices/system/cpu/online
+0
+root@esp32s31:~# mtdinfo 2>/dev/null | head -20
+Count of MTD devices:           2
+Present MTD devices:            mtd0, mtd1
+Sysfs interface supported:      yes
+root@esp32s31:~# free
+              total        used        free      shared  buff/cache   available
+Mem:          11896        5220        1080          32        5596        5096
+Swap:          6140         284        5856
+root@esp32s31:~# 

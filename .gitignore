@@ -1,0 +1,17 @@
+# 镜像和备份不进仓库，只保留来源、版本和校验值
+images/
+*.bin
+*.img
+*.img.xz
+*.zip
+*.xz
+
+# 构建产物
+build/
+target/
+out/
+
+# 编辑器
+.vscode/
+.idea/
+*.swp

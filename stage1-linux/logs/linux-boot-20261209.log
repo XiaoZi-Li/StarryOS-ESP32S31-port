@@ -1,0 +1,392 @@
+﻿ESP-ROM:esp32s31-20251218
+Build:Dec 18 2025
+rst:0x1 (POWERON),boot:0x58 (SPI_FAST_FLASH_BOOT)
+SPI mode:DIO, clock div:1
+load:0x2f0740c0,len:0x17e0
+load:0x2f06a2b0,len:0xd9c
+load:0x2f06cfb0,len:0x341c
+entry 0x2f06a2ba
+I (26) boot: ESP-IDF v6.1-1-g9e3a34c4d5 2nd stage bootloader
+I (26) boot: compile time Dec  5 2026 17:15:58
+W (27) boot: Unicore bootloader
+I (29) boot: chip revision: v0.0
+I (30) boot: efuse block revision: v0.5
+I (34) qio_mode: Enabling default flash chip QIO
+I (38) boot.esp32s31: SPI Speed      : 80MHz
+I (42) boot.esp32s31: SPI Mode       : QIO
+I (46) boot.esp32s31: SPI Flash Size : 16MB
+I (50) boot: Enabling RNG early entropy source...
+I (54) boot: Partition Table:
+I (57) boot: ## Label            Usage          Type ST Offset   Length
+I (63) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (70) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (76) boot:  2 opensbi          Unknown data     01 40 00010000 00040000
+I (83) boot:  3 factory          factory app      00 00 00050000 001c0000
+I (89) boot:  4 linux            Unknown data     01 40 00210000 00400000
+I (96) boot:  5 rootfs           Unknown data     01 40 00610000 00800000
+I (102) boot:  6 data             Unknown data     01 40 00e10000 001f0000
+I (110) boot: End of partition table
+I (113) esp_image: segment 0: paddr=00050020 vaddr=40130020 size=2bb88h (179080) map
+I (150) esp_image: segment 1: paddr=0007bbb0 vaddr=2e000000 size=00024h (    36) load
+I (152) esp_image: segment 2: paddr=0007bbdc vaddr=2f000000 size=0443ch ( 17468) load
+I (158) esp_image: segment 3: paddr=00080020 vaddr=40000020 size=120c5ch (1182812) map
+I (349) esp_image: segment 4: paddr=001a0c84 vaddr=2f00443c size=1978ch (104332) load
+I (369) esp_image: segment 5: paddr=001ba418 vaddr=2f01dc00 size=057c0h ( 22464) load
+I (382) boot: Loaded app from partition at offset 0x50000
+I (382) boot: Disabling RNG early entropy source...
+I (393) oct_psram: vendor id    : 0x0d (AP)
+I (394) oct_psram: Latency      : 0x01 (Fixed)
+I (394) oct_psram: DriveStr.    : 0x00 (25 Ohm)
+I (394) oct_psram: dev id       : 0x03 (generation 4)
+I (399) oct_psram: density      : 0x05 (128 Mbit)
+I (404) oct_psram: good-die     : 0x06 (Pass)
+I (408) oct_psram: SRF          : 0x02 (Slow Refresh)
+I (412) oct_psram: BurstType    : 0x00 ( Wrap)
+I (417) oct_psram: BurstLen     : 0x03 (2048 Byte)
+I (421) oct_psram: BitMode      : 0x00 (X8 Mode)
+I (425) oct_psram: Readlatency  : 0x06 (18 cycles@Fixed)
+I (430) oct_psram: DriveStrength: 0x00 (1/1)
+I (435) MSPI Timing: Enter psram timing tuning
+I (584) esp_psram: Found 16MB PSRAM device
+I (584) esp_psram: Speed: 250MHz
+I (585) oct_psram: psram CS IO is dedicated
+I (585) cpu_start: Unicore app
+I (586) cpu_start: Single core mode
+I (601) cpu_start: GPIO 59 and 58 are used as console UART I/O pins
+I (601) cpu_start: Pro cpu start user code
+I (601) cpu_start: cpu freq: 320000000 Hz
+I (603) app_init: Application information:
+I (607) app_init: Project name:     s31-linux-loader
+I (611) app_init: App version:      v1.0.0-rc3
+I (616) app_init: Compile time:     Dec  5 2026 17:15:50
+I (621) app_init: ELF file SHA256:  0456b80c7...
+I (625) app_init: ESP-IDF:          v6.1-1-g9e3a34c4d5
+I (630) efuse_init: Min chip rev:     v0.0
+I (634) efuse_init: Max chip rev:     v0.99 
+I (638) efuse_init: Chip rev:         v0.0
+I (642) heap_init: Initializing. RAM available for dynamic allocation:
+I (648) heap_init: At 2F02C1C0 len 00013E40 (79 KiB): RAM
+I (653) heap_init: At 2F05D000 len 0001DFB0 (119 KiB): RAM
+I (658) heap_init: At 2F07AFB0 len 00003250 (12 KiB): RAM
+I (663) heap_init: At 2F07E600 len 00000B70 (2 KiB): RAM
+I (668) heap_init: At 2E000024 len 00007FC4 (31 KiB): RTCRAM
+I (674) spi_flash: detected chip: generic
+I (677) spi_flash: flash io: qio
+W (680) spi_flash: Flash suspend feature is enabled
+I (685) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (691) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (698) oct_psram: psram CS IO is dedicated
+I (702) coexist: coex firmware version: a830d28
+I (706) coexist: coexist rom version cdcf52b
+I (710) main_task: Started on CPU0
+I (720) main_task: Calling app_main()
+I (740) s31-linux-loader: opensbi copied: flash=0x00010000 size=0x00030000 psram=0x50f00000
+I (1320) s31-linux-loader: kernel copied: flash=0x00210000 file=0x003ca204 memory=0x003dd970 psram=0x50000000
+I (1320) s31-linux-loader: handoff: OpenSBI=0x50f00000 kernel=0x50000000
+I (1330) stats: *********************************************************************
+I (1340) stats:                 ESP-Hosted Firmware version :: NG-1.0.6.0.30                        
+I (1340) stats:                 Transport used :: USB only                      
+I (1350) stats: *********************************************************************
+I (1360) FW_MAIN: Supported features are:
+I (1360) FW_MAIN: - WLAN over USB
+I (1370) FW_MAIN: - WLAN monitor mode
+I (1370) FW_MAIN: - GCMP
+I (1370) FW_BT: - BT/BLE
+I (1370) FW_BT:    - HCI Over USB
+I (1380) FW_BT:    - BT/BLE dual mode
+I (1380) FW_MAIN: Capabilities: 0xf18
+pp rom version: 395df10
+net80211 rom version: 395df10
+I (1400) wifi:wifi driver task: 2f07d8e0, prio:23, stack:6656, core=0
+I (1400) wifi:wifi firmware version: 0c344e0
+I (1400) wifi:wifi certification version: v7.0
+I (1400) wifi:config NVS flash: disabled
+I (1410) wifi:config nano formatting: disabled
+I (1410) wifi:mac_version:HAL_MAC_ESP32AX_764,ut_version:N, band mode:0x1
+I (1420) wifi:Init data frame dynamic rx buffer num: 32
+I (1420) wifi:Init static rx mgmt buffer num: 5
+I (1430) wifi:Init management short buffer num: 32
+I (1430) wifi:Init dynamic tx buffer num: 32
+I (1440) wifi:Init static tx FG buffer num: 2
+I (1440) wifi:Init static rx buffer size: 1700 (rxctrl:64, csi:512)
+I (1450) wifi:Init static rx buffer num: 10
+I (1450) wifi:Init dynamic rx buffer num: 32
+I (1450) wifi_init: rx ba win: 6
+I (1460) wifi_init: accept mbox: 6
+I (1460) wifi_init: tcpip mbox: 32
+I (1460) wifi_init: udp mbox: 6
+I (1470) wifi_init: tcp mbox: 6
+I (1470) wifi_init: tcp tx win: 5760
+I (1470) wifi_init: tcp rx win: 5760
+I (1470) wifi_init: tcp mss: 1440
+I (1480) wifi_init: WiFi IRAM OP enabled
+I (1480) wifi_init: WiFi RX IRAM OP enabled
+I (1490) wifi:Set ps type: 0, coexist: 0
+
+I (1490) FW_CMD: WiFi Enterprise enable for network_adapter
+I (1490) FW_MAIN: ESP Bluetooth MAC addr: 1c-29- 4-d1-ff-1b
+
+I (1500) FW_SHM: Using the ESP32-S31 shared-memory interface
+I (1510) FW_SHM: shared-memory transport at 0x2f050000
+I (2520) FW_MAIN: - Probe-request IEs for host scans
+I (2520) FW_MAIN: - Runtime-selectable ESP-Hosted secondary-radio services
+I (2520) FW_MAIN:    - IEEE 802.15.4 RCP available for runtime activation
+I (2520) FW_MAIN: Initial set up done
+I (2530) BTDM_INIT: BTDM version [39ed4dc]
+W (2530) BTDM_SLEEP: Using 136 kHz RC as clock source, use with caution as it may not maintain ACL or Sync process due to low clock accuracy!
+I (2540) BLE_INIT: BLE controller compile version [b8b0e63:1]
+
+I (2550) BLE_INIT: Bluetooth MAC: 1c:29:04:d1:ff:1b
+I (2550) BREDR_INIT: BT controller compile version [beae498]
+I (2630) BTDM_INIT: BTDM controller init OK
+I (2630) phy_init: phy_version 100,dd4c590,Jul 14 2026,10:33:03
+I (2690) phy: libbtbb version: d5590f7, Jul 14 2026, 10:33:07
+I (2690) FW_BT: Bluetooth controller activated at runtime
+I (2690) FW_RCP_OT: OpenThread RCP ready over ESP-Hosted
+I (2700) OPENTHREAD: OpenThread enter mainloop
+I (2700) s31-linux-loader: hart 0 resident, heap: 338244 bytes free, 77404 internal
+
+OpenSBI v1.0.0-rc3
+   ____                    _____ ____ _____
+  / __ \                  / ____|  _ \_   _|
+ | |  | |_ __   ___ _ __ | (___ | |_) || |
+ | |  | | '_ \ / _ \ '_ \ \___ \|  _ < | |
+ | |__| | |_) |  __/ | | |____) | |_) || |_
+  \____/| .__/ \___|_| |_|_____/|____/_____|
+        | |
+        |_|
+
+Platform Name               : ESP32-S31
+Platform Features           : medeleg
+Platform HART Count         : 1
+Platform HART Protection    : pmp
+Platform IPI Device         : ---
+Platform Timer Device       : esp32s31-mtimer @ 320000000Hz
+Platform Console Device     : esp32s31-uart0
+Platform HSM Device         : ---
+Platform PMU Device         : ---
+Platform Reboot Device      : esp32s31-sys-rst
+Platform Shutdown Device    : esp32s31-sys-rst
+Platform Suspend Device     : ---
+Platform CPPC Device        : ---
+Firmware Base               : 0x50f00000
+Firmware Size               : 180 KB
+Firmware RW Offset          : 0x20000
+Firmware RW Size            : 52 KB
+Firmware Heap Offset        : 0x24000
+Firmware Heap Size          : 36 KB (total), 0 KB (reserved), 10 KB (used), 25 KB (free)
+Firmware Scratch Size       : 4096 B (total), 292 B (used), 3804 B (free)
+Runtime SBI Version         : 3.0
+Standard SBI Extensions     : time,rfnc,ipi,base,hsm,srst,pmu,dbcn,fwft,legacy,vendor,dbtr,sse
+Experimental SBI Extensions : none
+
+Domain0 Name                : root
+Domain0 Boot HART           : 1
+Domain0 HARTs               : 0x1*
+Domain0 Region00            : 0x50f20000-0x50f2ffff M: (F,R,W) S/U: ()
+Domain0 Region01            : 0x50f00000-0x50f1ffff M: (F,R,X) S/U: ()
+Domain0 Region02            : 0x20504000-0x20504fff M: (I,R,W) S/U: ()
+Domain0 Region03            : 0x00000000-0xffffffff M: () S/U: (R,W,X)
+Domain0 Next Address        : 0x50000000
+Domain0 Next Arg1           : 0x00000000
+Domain0 Next Mode           : S-mode
+Domain0 SysReset            : yes
+Domain0 SysSuspend          : yes
+
+Boot HART ID                : 1
+Boot HART Domain            : root
+Boot HART Priv Version      : v1.11
+Boot HART Base ISA          : rv32imafcbnx
+Boot HART ISA Extensions    : zicntr,sdtrig
+Boot HART PMP Count         : 16
+Boot HART PMP Granularity   : 7 bits
+Boot HART PMP Address Bits  : 30
+Boot HART MHPM Info         : 0 (0x00000000)
+Boot HART Debug Triggers    : 4 triggers
+Boot HART MIDELEG           : 0x00000000
+Boot HART MEDELEG           : 0x0000b100
+[    0.000000] Linux version 7.3.7 (runner@ip-10-0-134-177) (riscv32-buildroot-linux-musl-gcc.br_real (Buildroot -gfdd5941e) 15.3.0, GNU ld (GNU Binutils) 2.46.1) #1 PREEMPT Sat Dec  5 17:51:01 UTC 2026
+[    0.000000] Machine model: Espressif ESP32-S31-WROOM-3-N16R16V
+[    0.000000] SBI specification v3.0 detected
+[    0.000000] SBI implementation ID=0x1 Version=0x10009
+[    0.000000] SBI TIME extension detected
+[    0.000000] SBI IPI extension detected
+[    0.000000] SBI RFENCE extension detected
+[    0.000000] SBI SRST extension detected
+[    0.000000] SBI DBCN extension detected
+[    0.000000] SBI FWFT extension detected
+[    0.000000] earlycon: sbi0 I/O:0x0 (options '')
+[    0.000000] printk: legacy bootconsole [sbi0] enabled
+[    0.000000] OF: reserved mem: 0x50f00000..0x50f2ffff (192 KiB) nomap non-reusable opensbi@50f00000
+[    0.000000] OF: reserved mem: 0x50eff000..0x50efffff (4 KiB) nomap non-reusable apm-guard@50eff000
+[    0.000000] Reserved memory: created DMA memory pool at 0x2f040000, size 56 KiB
+[    0.000000] OF: reserved mem: initialized node dma-pool@2f040000, compatible id shared-dma-pool
+[    0.000000] OF: reserved mem: 0x2f040000..0x2f04dfff (56 KiB) nomap non-reusable dma-pool@2f040000
+[    0.000000] OF: reserved mem: 0x2f04e000..0x2f04ffff (8 KiB) nomap non-reusable trap-sram@2f04e000
+[    0.000000] OF: reserved mem: 0x50e80000..0x50ebffff (256 KiB) nomap non-reusable fw-heap@50e80000
+[    0.000000] OF: reserved mem: 0x50e78000..0x50e7ffff (32 KiB) nomap non-reusable pstore@50e78000
+[    0.000000] OF: reserved mem: 0xc0e78000..0xc0e7ffff (32 KiB) map non-reusable ramoops@c0e78000
+[    0.000000] riscv: base ISA extensions acim
+[    0.000000] riscv: ELF capabilities acim
+[    0.000000] Ticket spinlock: enabled
+[    0.000000] Zone ranges:
+[    0.000000]   Normal   [mem 0x0000000050000000-0x0000000050ffffff]
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x0000000050000000-0x0000000050e77fff]
+[    0.000000]   node   0: [mem 0x0000000050e78000-0x0000000050ebffff]
+[    0.000000]   node   0: [mem 0x0000000050ec0000-0x0000000050efefff]
+[    0.000000]   node   0: [mem 0x0000000050eff000-0x0000000050f2ffff]
+[    0.000000]   node   0: [mem 0x0000000050f30000-0x0000000050ffffff]
+[    0.000000] Initmem setup node 0 [mem 0x0000000050000000-0x0000000050ffffff]
+[    0.000000] Kernel command line: earlycon=sbi console=ttyS0,115200 esp32_shm.radio_service=bt+154 root=/dev/mtdblock0 rootfstype=squashfs ro rootwait init=/sbin/overlay-init
+[    0.000000] printk: log buffer data + meta data: 8192 + 25600 = 33792 bytes
+[    0.000000] Dentry cache hash table entries: 2048 (order: 1, 8192 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 4096
+[    0.000000] mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+[    0.000000] SLUB: HWalign=64, Order=0-1, MinObjects=0, CPUs=1, Nodes=1
+[    0.000000] NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0
+[    0.000000] riscv-intc: 32 local interrupts mapped
+[    0.000000] CLIC: initialized, 48 interrupts, S-mode non-vectored
+[    0.000000] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604462750000 ns
+[    0.000000] clocksource: riscv_clocksource: mask: 0xffffffffffffffff max_cycles: 0x49cd42e204, max_idle_ns: 440795202125 ns
+[    0.000004] sched_clock: 64 bits at 320MHz, resolution 3ns, wraps every 4398046511103ns
+[    0.008274] Calibrating delay loop (skipped), value calculated using timer frequency.. 640.00 BogoMIPS (lpj=3200000)
+[    0.018565] pid_max: default: 4096 minimum: 301
+[    0.024836] Mount-cache hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.030418] Mountpoint-cache hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.039123] VFS: Finished mounting rootfs on nullfs
+[    0.048597] ASID allocator using 9 bits (512 entries)
+[    0.049841] esp32s31-cache: non-coherent DMA cache ops registered (64-byte lines, DMA alignment 64)
+[    0.057638] Memory: 11468K/16384K available (3098K kernel code, 157K rwdata, 442K rodata, 174K init, 74K bss, 4660K reserved, 0K cma-reserved)
+[    0.072890] devtmpfs: initialized
+[    0.083948] DMA: default coherent area is set
+[    0.084144] posixtimers hash table entries: 512 (order: 0, 2048 bytes, linear)
+[    0.085660] futex hash table entries: 16 (192 bytes on 1 NUMA nodes, total 0 KiB, linear).
+[    0.096625] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[    0.102525] printk: legacy console [ramoops-1] enabled
+[    0.106335] pstore: Registered ramoops as persistent store backend
+[    0.110540] ramoops: using 0x8000@0xc0e78000, ecc: 0
+[    0.131519] Bluetooth: Core ver 2.22
+[    0.131847] NET: Registered PF_BLUETOOTH protocol family
+[    0.131977] Bluetooth: HCI device and connection manager initialized
+[    0.136728] Bluetooth: HCI socket layer initialized
+[    0.141225] Bluetooth: L2CAP socket layer initialized
+[    0.146257] Bluetooth: SCO socket layer initialized
+[    0.152703] clocksource: Switched to clocksource riscv_clocksource
+[    0.167429] NET: Registered PF_INET protocol family
+[    0.168456] IP idents hash table entries: 2048 (order: 2, 16384 bytes, linear)
+[    0.171563] tcp_listen_portaddr_hash hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.178219] Table-perturb hash table entries: 256 (order: 0, 1024 bytes, linear)
+[    0.185308] TCP established hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.192953] TCP bind hash table entries: 1024 (order: 1, 8192 bytes, linear)
+[    0.199893] TCP: Hash tables configured (established 1024 bind 1024)
+[    0.206829] UDP hash table entries: 256 (order: 0, 4096 bytes, linear)
+[    0.213484] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[    0.229058] workingset: timestamp_bits=30 (anon: 25) max_order=12 bucket_order=0 (anon: 0)
+[    0.229704] squashfs: version 4.0 (2009/01/31) Phillip Lougher
+[    0.245552] 2038a000.serial: ttyS0 MMIO:0x2038a000 (irq = 3, base_baud = 2500000) is a ESP32-S31 UART
+[    0.245998] printk: legacy console [ttyS0] enabled
+[    0.245998] printk: legacy console [ttyS0] enabled
+[    0.254310] printk: legacy bootconsole [sbi0] disabled
+[    0.254310] printk: legacy bootconsole [sbi0] disabled
+[    0.267186] timeriomem_rng 20814048.rng: 32bits from 0x(ptrval) @ 1us
+[    0.272390] random: crng init done
+[    0.275608] zram: Added device: zram0
+[    0.278776] wireguard: WireGuard 1.0.0 loaded. See www.wireguard.com for information.
+[    0.285059] wireguard: Copyright (C) 2015-2019 Jason A. Donenfeld <Jason@zx2c4.com>. All Rights Reserved.
+[    0.296477] 2 fixed-partitions partitions found on MTD device esp32s31-flash
+[    0.301436] Creating 2 MTD partitions on "esp32s31-flash":
+[    0.307970] esp32_shm: esp0/transport=3/chip=0/gen=0 process_esp_bootup_event: Received ESP boot-up event
+[    0.316651] esp32_shm: esp0/transport=3/chip=32/gen=0 esp_validate_chipset: Chipset=ESP32-S31 ID=20 detected over esp32s31-shm
+[    0.328015] esp32_shm: esp0/transport=3/chip=32/gen=0 process_fw_data: ESP chipset's last reset cause:
+[    0.337240] esp32_shm: esp0/transport=3/chip=32/gen=0 print_reset_reason: POWERON_RESET
+[    0.345364] esp32_shm: esp0/transport=3/chip=32/gen=0 check_esp_version: ESP-Hosted Version: NG-1.0.6.0.30
+[    0.354863] esp32_shm: esp0/transport=3/chip=32/gen=0 process_event_esp_bootup: Slave RX Buffer Size configured dynamically: 8192 bytes
+[    0.369141] 0x000000000000-0x000000800000 : "rootfs"
+[    0.379959] esp32_shm: esp0/transport=3/chip=32/gen=0 print_capabilities: Capabilities: 0xf18. Features supported are:
+[    0.382514] esp32_shm: esp0/transport=3/chip=32/gen=0 print_capabilities: 	 * WLAN on USB
+[    0.391128] esp32_shm: esp0/transport=3/chip=32/gen=0 print_capabilities: 	 * GCMP
+[    0.398433] esp32_shm: esp0/transport=3/chip=32/gen=0 print_capabilities: 	 * BT/BLE
+[    0.406095] esp32_shm: esp0/transport=3/chip=32/gen=0 print_capabilities: 	   - HCI over USB
+[    0.414484] esp32_shm: esp0/transport=3/chip=32/gen=0 print_capabilities: 	   - BT/BLE dual mode
+[    0.423258] esp32_shm: esp0/transport=3/chip=32/gen=0 print_ext_capabilities: Extended capabilities: 0x41c000. Features supported are:
+[    0.435320] esp32_shm: esp0/transport=3/chip=32/gen=0 print_ext_capabilities: 	 * Runtime secondary-radio selection
+[    0.445744] esp32_shm: esp0/transport=3/chip=32/gen=0 print_ext_capabilities: 	   - IEEE 802.15.4 RCP available for runtime activation
+[    0.457855] esp32_shm: esp0/transport=3/chip=32/gen=0 print_ext_capabilities: 	 * Probe-request IEs for host scans
+[    0.470408] 0x000000800000-0x0000009f0000 : "data"
+[    0.474000] esp32_shm: decode_radio_service: Radio service response: requested=3 active=3 flags=0x0 nonce=81c6b622fb682599
+[    0.488243] esp32s31-hosted-shm 2f050000.wifi: ESP32-S31 shared-memory transport bound
+[    0.493989] softdog: initialized. soft_noboot=0 soft_margin=60 sec soft_panic=0 (nowayout=0)
+[    0.500133] softdog:              soft_reboot_cmd=<not set> soft_active_on_boot=0
+[    0.509966] NET: Registered PF_INET6 protocol family
+[    0.518508] Segment Routing with IPv6
+[    0.518941] In-situ OAM (IOAM) with IPv6
+[    0.520507] NET: Registered PF_PACKET protocol family
+[    0.545971] clk: Disabling unused clocks
+[    0.549752] VFS: Mounted root (squashfs filesystem) readonly on device 31:0.
+[    0.554991] devtmpfs: mounted
+[    0.555372] VFS: Pivoted into new rootfs
+[    0.557053] Freeing unused kernel image (initmem) memory: 172K
+[    0.558565] Kernel memory protection not selected by kernel config.
+[    0.565099] Run /sbin/overlay-init as init process
+[    0.696986] esp32_shm: esp0/transport=3/chip=32/gen=0 init_bt: ESP Bluetooth init
+[    0.698784] esp32_shm: esp0/transport=3/chip=32/gen=0 esp_init_rcp: RCP byte-stream endpoint registered as /dev/esp_rcp0 generation=1
+[    1.147618] ubi0: attaching mtd1
+[    1.148722] ubi0: scanning is finished
+[    1.157284] ubi0: attached mtd1 (name "data", size 1 MiB)
+[    1.157475] ubi0: PEB size: 65536 bytes (64 KiB), LEB size: 65408 bytes
+[    1.158264] ubi0: min./max. I/O unit sizes: 1/2048, sub-page size 1
+[    1.164732] ubi0: VID header offset: 64 (aligned 64), data offset: 128
+[    1.171026] ubi0: good PEBs: 31, bad PEBs: 0, corrupted PEBs: 0
+[    1.177052] ubi0: user volume: 1, internal volumes: 1, max. volumes count: 128
+[    1.184240] ubi0: max/mean erase counter: 2/1, WL threshold: 4096, image sequence number: 1513849500
+[    1.193356] ubi0: available PEBs: 0, total reserved PEBs: 31, PEBs reserved for bad PEB handling: 0
+[    1.202390] ubi0: background thread "ubi_bgt0d" started, PID 34
+[    1.281346] UBIFS (ubi0:0): Mounting in unauthenticated mode
+[    1.282918] UBIFS (ubi0:0): background thread "ubifs_bgt0_0" started, PID 37
+[    1.288886] UBIFS (ubi0:0): recovery needed
+[    1.410820] UBIFS (ubi0:0): recovery completed
+[    1.411014] UBIFS (ubi0:0): UBIFS: mounted UBI device 0, volume 0, name "data"
+[    1.411451] UBIFS (ubi0:0): LEB size: 65408 bytes (63 KiB), min./max. I/O unit sizes: 8 bytes/2048 bytes
+[    1.421237] UBIFS (ubi0:0): FS size: 1111936 bytes (1 MiB, 17 LEBs), max 27 LEBs, journal size 523265 bytes (0 MiB, 6 LEBs)
+[    1.432431] UBIFS (ubi0:0): reserved for root: 52518 bytes (51 KiB)
+[    1.438639] UBIFS (ubi0:0): media format: w5/r0 (latest is w5/r0), UUID 46B029A6-0820-420C-9DD5-110670510C1B, small LPT model
+Seeding 256 bits and crediting
+Saving 256 bits of creditable seed for next boot
+Starting syslogd: OK
+Starting klogd: OK
+Running sysctl: OK
+[    2.177460] zram0: detected capacity change from 0 to 12288
+[    2.203811] Adding 6140k swap on /dev/zram0.  Priority:100 extents:1 across:6140k SS
+swap: /dev/zram0 (6M, lz4) active
+Starting watchdog: OK
+Loading nftables rules: OK
+Starting network: OK
+[    3.472965] workqueue: work func 0xc019e110 enqueued on deprecated workqueue. Use system_{percpu|dfl}_wq instead.
+Starting crond: OK
+Starting dropbear sshd: OK
+Starting mdnsd: OK
+
+=== ESP32-S31 Linux / Buildroot ===
+
+
+Linux on the ESP32-S31-WROOM-3-N16R16V: RV32 at 320 MHz, 16 MiB PSRAM.
+
+Wi-Fi     wpa_passphrase "<ssid>" "<passphrase>" >> /etc/wpa_supplicant.conf
+          /etc/init.d/S40wifi restart
+          iw dev wlan0 link; /usr/share/examples/wifi-scan.sh
+Bluetooth bluetoothctl, then: scan le, scan bredr, devices
+          Home Assistant: /usr/share/examples/ha-bluetooth.sh HA_ADDRESS
+VPN       WireGuard: /usr/share/examples/wg-setup.sh, /etc/default/wireguard
+Firewall  nft list ruleset; open a port until the next boot:
+          nft insert rule inet filter input tcp dport 8080 accept
+System    free, df -h, dmesg, mtdinfo
+Network   ssh, scp, curl, iperf3
+GPIO      pinctrl, gpioinfo, gpioget, gpioset, gpiomon (edges)
+          /usr/share/examples/gpio-watch.sh PIN, button.sh PIN COMMAND
+Examples  ls /usr/share/examples
+Storage   The root is writable and stays in the flash (UBIFS on /dev/mtd1).
+          flash_erase /dev/mtd1 0 0, then reboot: back to the image.
+root@esp32s31:~# wifi: wpa_supplicant on wlan0 with /etc/wpa_supplicant.conf
