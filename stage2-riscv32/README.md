@@ -90,6 +90,7 @@ optional = true
 > 第一次实验（2026-12-10）：7 类错误清单见 [experiment-01-riscv32-first-build.md](experiment-01-riscv32-first-build.md)。
 > 第二次实验（2026-12-10）：工具链选型与 axcpu 的 Sv32 补丁见 [experiment-02-toolchain-and-axcpu.md](experiment-02-toolchain-and-axcpu.md)。
 > 第三次实验（2026-12-10）：Sv32 页表与 11 个 crate 的补丁见 [experiment-03-sv32-and-patches.md](experiment-03-sv32-and-patches.md)。
+> 第四次实验（2026-12-10）：补齐 lwext4 工具链与网络层，进入内核主体见 [experiment-04-lwext4-and-kernel.md](experiment-04-lwext4-and-kernel.md)。
 
 1. 给工具链装 target：
 
