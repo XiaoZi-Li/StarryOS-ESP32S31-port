@@ -27,7 +27,30 @@
 | 板载麦克风 + ES8311 + 功放 | Linux 无音频驱动 | ⏳ 阶段四自己做 |
 | 板载 JTAG（USB Serial/JTAG） | 硬件在；coreboard1 构建支持 | ⏳ 上板调试时验证 |
 
-## 二、三个需要解决的问题
+## 二、2026-12-10 上板实测补充
+
+板子在线（annoyedmilk Linux 运行中），通过 SSH 实测：
+
+```
+# /proc/cpuinfo
+processor : 0
+hart      : 1
+isa       : rv32imac_zicntr_zicsr_zifencei_zaamo_zalrsc_zca_zba_zbb_zbs
+mmu       : sv32
+uarch     : esp,esp32s31
+mvendorid : 0x612
+marchid   : 0x80000003
+```
+
+关键结论：
+
+- **Linux 的 ISA 字符串里没有 SIMD/P 扩展**，只有 `imac` 加位操作（zba/zbb/zbs）、原子（zaamo/zalrsc）、压缩（zca）。这不代表硬件没有 SIMD（ESP-IDF 的 `SOC_SIMD_INSTRUCTION_SUPPORTED` 是 1），而是 Linux 内核没有启用它。S31 的 SIMD 大概率是自定义扩展，需要裸机测试确认。
+- Linux 跑在 **hart 1**，和 OpenSBI 日志一致。
+- `ip link` 只有 `lo` 和 `wlan0`，**网线插着但没有 eth0**，确认 esp32s31 构建没有启用以太网驱动。
+- dmesg 里没有 USB 相关日志，USB Host 同样没启用。
+- 内存 MemTotal 11896 kB，和之前一致。
+
+## 三、三个需要解决的问题
 
 ### 1. SIMD 在哪个核
 
