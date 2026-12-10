@@ -1,0 +1,17 @@
+--- /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/axcpu-0.3.0-preview.8/src/riscv/asm.rs	2006-07-24 09:21:28.000000000 +0800
++++ patches/axcpu/src/riscv/asm.rs	2026-12-10 11:27:34.803695738 +0800
+@@ -72,7 +72,13 @@
+ /// This function is unsafe as it changes the virtual memory address space.
+ #[inline]
+ pub unsafe fn write_user_page_table(root_paddr: PhysAddr) {
+-    unsafe { satp::set(satp::Mode::Sv39, 0, root_paddr.as_usize() >> 12) };
++    unsafe {
++        #[cfg(target_pointer_width = "64")]
++        let mode = satp::Mode::Sv39;
++        #[cfg(target_pointer_width = "32")]
++        let mode = satp::Mode::Sv32;
++        satp::set(mode, 0, root_paddr.as_usize() >> 12)
++    };
+ }
+ 
+ /// Writes the register to update the current page table root for user space

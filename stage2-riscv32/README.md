@@ -87,7 +87,8 @@ optional = true
 
 ## 三、下一步实验
 
-> 第一次实验已经跑过（2026-12-10），7 类错误清单和分析见 [experiment-01-riscv32-first-build.md](experiment-01-riscv32-first-build.md)。
+> 第一次实验（2026-12-10）：7 类错误清单见 [experiment-01-riscv32-first-build.md](experiment-01-riscv32-first-build.md)。
+> 第二次实验（2026-12-10）：工具链选型与 axcpu 的 Sv32 补丁见 [experiment-02-toolchain-and-axcpu.md](experiment-02-toolchain-and-axcpu.md)。
 
 1. 给工具链装 target：
 
