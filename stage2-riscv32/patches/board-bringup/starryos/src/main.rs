@@ -28,6 +28,7 @@ fn run(script: &str) {
 fn main() {
     #[cfg(feature = "esp32s31")]
     {
+        starry_kernel::board::print_banner();
         starry_kernel::board::spawn_led_task();
         run(include_str!("init-board.sh"));
         // The hello test exits; keep the board alive for the LED heartbeat.

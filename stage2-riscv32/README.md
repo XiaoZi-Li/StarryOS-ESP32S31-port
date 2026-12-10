@@ -2,7 +2,10 @@
 
 > 目标：先在 QEMU riscv32 上把 StarryOS 跑进 shell，再上 ESP32-S31。
 > 状态（2026-12-10）：**riscv32 内核已在 QEMU 上跑通 BusyBox 交互 shell**；
-> **ESP32-S31 真机已启动内核、挂载 ext2 根文件系统并跑通用户态 write/exit**。
+> **ESP32-S31 真机已启动内核、挂载 ext2 根文件系统、跑通用户态 write/exit，并有 RGB 心跳稳定性测试**。
+> 板子当前通过 **USB-UART 串口**（COM10，115200）连接，启动横幅与完整日志见
+> [board-connect.md](board-connect.md) 和 [logs/board-boot-20261210.log](logs/board-boot-20261210.log)。
+> SSH 需要网络驱动 + 协议栈 + sshd，尚未启用。
 > 真机 BusyBox 动态 shell 仍有一个 VFS inode 被清零的板级问题，见实验 08。
 
 ## 一、已完成：QEMU riscv64 基线
@@ -97,6 +100,7 @@ optional = true
 > 第六次实验（2026-12-10）：syscall 兼容层的完整映射与实施方案见 [experiment-06-syscall-compat-design.md](experiment-06-syscall-compat-design.md)。
 > 第七次实验（2026-12-10）：riscv32 内核启动到用户态，全部踩坑与修复见 [experiment-07-boot-to-userspace.md](experiment-07-boot-to-userspace.md)。
 > 第八次实验（2026-12-10）：ESP32-S31 真机启动、载荷格式、CLIC 与 S31 I-cache 同步，见 [experiment-08-board-bringup.md](experiment-08-board-bringup.md)。
+> 连接板子与启动日志：[board-connect.md](board-connect.md)、[logs/board-boot-20261210.log](logs/board-boot-20261210.log)。
 
 1. 给工具链装 target：
 

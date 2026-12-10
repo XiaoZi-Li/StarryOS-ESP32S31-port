@@ -193,7 +193,24 @@ HELLO-FROM-S31-USERSPACE
 > 当前板子刷的就是这个稳定性镜像：先跑 hello 用户态，退出后主任务 `park()`，
 > LED 心跳继续运行，不再关机。
 
-## 八、产物与脚本
+## 八、连接板子与启动日志
+
+板子的控制台是 **USB-UART**（UART Type-C，COM10，115200 8N1），不是 SSH。
+连接脚本和说明见 [board-connect.md](board-connect.md)。
+
+完整启动日志已归档：[logs/board-boot-20261210.log](logs/board-boot-20261210.log)，
+其中包含 ESP-ROM、ESP-IDF bootloader、loader、OpenSBI、StarryOS 欢迎横幅、
+用户态 hello 与 RGB 心跳。复位抓取命令：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File `
+  stage2-riscv32\tools\serial_board.ps1 -Reset -Log board-boot.log
+```
+
+SSH 暂不可用：StarryOS 还没有 S31 网络驱动、`net-ng` 协议栈和 sshd；
+恢复原厂 Linux 备份后才有原来的 `ssh root@esp32s31.local`。
+
+## 九、产物与脚本
 
 | 脚本 | 作用 |
 |---|---|

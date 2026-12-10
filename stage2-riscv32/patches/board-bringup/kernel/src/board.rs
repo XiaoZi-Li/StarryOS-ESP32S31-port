@@ -117,6 +117,19 @@ fn led_task() {
     }
 }
 
+/// Prints the bring-up banner on the serial console.
+pub fn print_banner() {
+    axhal::console::write_bytes(
+        b"\r\n\
+====================================================\r\n\
+  StarryOS on ESP32-S31  (riscv32 / Sv32)\r\n\
+  port bring-up OK: loader -> OpenSBI -> S-mode\r\n\
+  PSRAM 16 MB | UART0 115200 | CLIC timer 320 MHz\r\n\
+  type: serial console (SSH not enabled yet)\r\n\
+====================================================\r\n",
+    );
+}
+
 /// Starts the LED heartbeat task.
 pub fn spawn_led_task() {
     axtask::spawn_with_name(led_task, "s31-led".into());
