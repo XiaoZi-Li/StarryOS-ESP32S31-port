@@ -1,0 +1,29 @@
+diff -ru /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/axfs-ng-vfs-0.1.1/src/mount.rs axfs-ng-vfs/src/mount.rs
+--- /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/axfs-ng-vfs-0.1.1/src/mount.rs	2006-07-24 09:21:28.000000000 +0800
++++ axfs-ng-vfs/src/mount.rs	2026-12-10 11:40:58.437546686 +0800
+@@ -5,7 +5,7 @@
+ };
+ use core::{
+     iter, mem,
+-    sync::atomic::{AtomicU64, Ordering},
++    sync::atomic::{AtomicU32, Ordering},
+     task::Context,
+ };
+ 
+@@ -33,14 +33,14 @@
+ 
+ impl Mountpoint {
+     pub fn new(fs: &Filesystem, location_in_parent: Option<Location>) -> Arc<Self> {
+-        static DEVICE_COUNTER: AtomicU64 = AtomicU64::new(1);
++        static DEVICE_COUNTER: AtomicU32 = AtomicU32::new(1);
+ 
+         let root = fs.root_dir();
+         Arc::new(Self {
+             root,
+             location: location_in_parent,
+             children: Mutex::default(),
+-            device: DEVICE_COUNTER.fetch_add(1, Ordering::Relaxed),
++            device: DEVICE_COUNTER.fetch_add(1, Ordering::Relaxed) as u64,
+         })
+     }
+ 

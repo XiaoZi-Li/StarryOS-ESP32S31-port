@@ -1,0 +1,179 @@
+diff -ru /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/page_table_multiarch-0.6.1/src/arch/riscv.rs page_table_multiarch/src/arch/riscv.rs
+--- /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/page_table_multiarch-0.6.1/src/arch/riscv.rs	2006-07-24 09:21:28.000000000 +0800
++++ page_table_multiarch/src/arch/riscv.rs	2026-12-10 11:38:19.253866549 +0800
+@@ -1,11 +1,10 @@
+ //! RISC-V specific page table structures.
+ 
+ use memory_addr::VirtAddr;
+-use page_table_entry::riscv::Rv64PTE;
+ 
+-use crate::{PageTable64, PageTable64Cursor, PagingMetaData};
++use crate::PagingMetaData;
+ 
+-/// A virtual address that can be used in RISC-V Sv39 and Sv48 page tables.
++/// A virtual address that can be used in RISC-V page tables.
+ pub trait SvVirtAddr: memory_addr::MemoryAddr + Send + Sync {
+     /// Flush the TLB.
+     fn flush_tlb(vaddr: Option<Self>);
+@@ -22,48 +21,85 @@
+     }
+ }
+ 
+-/// Metadata of RISC-V Sv39 page tables.
+-pub struct Sv39MetaData<VA: SvVirtAddr> {
+-    _virt_addr: core::marker::PhantomData<VA>,
+-}
+-
+-/// Metadata of RISC-V Sv48 page tables.
+-pub struct Sv48MetaData<VA: SvVirtAddr> {
+-    _virt_addr: core::marker::PhantomData<VA>,
+-}
+-
+-impl<VA: SvVirtAddr> PagingMetaData for Sv39MetaData<VA> {
+-    const LEVELS: usize = 3;
+-    const PA_MAX_BITS: usize = 56;
+-    const VA_MAX_BITS: usize = 39;
++#[cfg(target_pointer_width = "64")]
++mod sv64 {
++    use super::*;
++    use crate::{PageTable64, PageTable64Cursor};
++    use page_table_entry::riscv::Rv64PTE;
++
++    /// Metadata of RISC-V Sv39 page tables.
++    pub struct Sv39MetaData<VA: SvVirtAddr> {
++        _virt_addr: core::marker::PhantomData<VA>,
++    }
+ 
+-    type VirtAddr = VA;
++    /// Metadata of RISC-V Sv48 page tables.
++    pub struct Sv48MetaData<VA: SvVirtAddr> {
++        _virt_addr: core::marker::PhantomData<VA>,
++    }
+ 
+-    #[inline]
+-    fn flush_tlb(vaddr: Option<VA>) {
+-        <VA as SvVirtAddr>::flush_tlb(vaddr);
++    impl<VA: SvVirtAddr> PagingMetaData for Sv39MetaData<VA> {
++        const LEVELS: usize = 3;
++        const PA_MAX_BITS: usize = 56;
++        const VA_MAX_BITS: usize = 39;
++        type VirtAddr = VA;
++        #[inline]
++        fn flush_tlb(vaddr: Option<VA>) {
++            <VA as SvVirtAddr>::flush_tlb(vaddr);
++        }
+     }
+-}
+ 
+-impl<VA: SvVirtAddr> PagingMetaData for Sv48MetaData<VA> {
+-    const LEVELS: usize = 4;
+-    const PA_MAX_BITS: usize = 56;
+-    const VA_MAX_BITS: usize = 48;
++    impl<VA: SvVirtAddr> PagingMetaData for Sv48MetaData<VA> {
++        const LEVELS: usize = 4;
++        const PA_MAX_BITS: usize = 56;
++        const VA_MAX_BITS: usize = 48;
++        type VirtAddr = VA;
++        #[inline]
++        fn flush_tlb(vaddr: Option<VA>) {
++            <VA as SvVirtAddr>::flush_tlb(vaddr);
++        }
++    }
+ 
+-    type VirtAddr = VA;
++    /// Sv39: Page-Based 39-bit (3 levels) Virtual-Memory System.
++    pub type Sv39PageTable<H> = PageTable64<Sv39MetaData<VirtAddr>, Rv64PTE, H>;
++    /// Sv39 page table cursor.
++    pub type Sv39PageTableCursor<'a, H> = PageTable64Cursor<'a, Sv39MetaData<VirtAddr>, Rv64PTE, H>;
++
++    /// Sv48: Page-Based 48-bit (4 levels) Virtual-Memory System.
++    pub type Sv48PageTable<H> = PageTable64<Sv48MetaData<VirtAddr>, Rv64PTE, H>;
++    /// Sv48 page table cursor.
++    pub type Sv48PageTableCursor<'a, H> = PageTable64Cursor<'a, Sv48MetaData<VirtAddr>, Rv64PTE, H>;
++}
++
++#[cfg(target_pointer_width = "64")]
++pub use sv64::*;
++
++#[cfg(target_pointer_width = "32")]
++mod sv32 {
++    use super::*;
++    use crate::{PageTable32, PageTable32Cursor};
++    use page_table_entry::riscv::Rv32PTE;
++
++    /// Metadata of RISC-V Sv32 page tables.
++    pub struct Sv32MetaData<VA: SvVirtAddr> {
++        _virt_addr: core::marker::PhantomData<VA>,
++    }
+ 
+-    #[inline]
+-    fn flush_tlb(vaddr: Option<VA>) {
+-        <VA as SvVirtAddr>::flush_tlb(vaddr);
++    impl<VA: SvVirtAddr> PagingMetaData for Sv32MetaData<VA> {
++        const LEVELS: usize = 2;
++        const PA_MAX_BITS: usize = 34;
++        const VA_MAX_BITS: usize = 32;
++        type VirtAddr = VA;
++        #[inline]
++        fn flush_tlb(vaddr: Option<VA>) {
++            <VA as SvVirtAddr>::flush_tlb(vaddr);
++        }
+     }
++
++    /// Sv32: Page-Based 32-bit (2 levels) Virtual-Memory System.
++    pub type Sv32PageTable<H> = PageTable32<Sv32MetaData<VirtAddr>, Rv32PTE, H>;
++    /// Sv32 page table cursor.
++    pub type Sv32PageTableCursor<'a, H> = PageTable32Cursor<'a, Sv32MetaData<VirtAddr>, Rv32PTE, H>;
+ }
+ 
+-/// Sv39: Page-Based 39-bit (3 levels) Virtual-Memory System.
+-pub type Sv39PageTable<H> = PageTable64<Sv39MetaData<VirtAddr>, Rv64PTE, H>;
+-/// Sv39 page table cursor.
+-pub type Sv39PageTableCursor<'a, H> = PageTable64Cursor<'a, Sv39MetaData<VirtAddr>, Rv64PTE, H>;
+-
+-/// Sv48: Page-Based 48-bit (4 levels) Virtual-Memory System.
+-pub type Sv48PageTable<H> = PageTable64<Sv48MetaData<VirtAddr>, Rv64PTE, H>;
+-/// Sv48 page table cursor.
+-pub type Sv48PageTableCursor<'a, H> = PageTable64Cursor<'a, Sv48MetaData<VirtAddr>, Rv64PTE, H>;
++#[cfg(target_pointer_width = "32")]
++pub use sv32::*;
+diff -ru /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/page_table_multiarch-0.6.1/src/bits32.rs page_table_multiarch/src/bits32.rs
+--- /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/page_table_multiarch-0.6.1/src/bits32.rs	2006-07-24 09:21:28.000000000 +0800
++++ page_table_multiarch/src/bits32.rs	2026-12-10 11:38:19.253866549 +0800
+@@ -10,7 +10,9 @@
+ 
+ #[cfg(target_arch = "arm")]
+ const ENTRY_COUNT: usize = 4096; // ARMv7-A L1 has 4096 entries
+-#[cfg(not(target_arch = "arm"))]
++#[cfg(target_arch = "riscv32")]
++const ENTRY_COUNT: usize = 1024; // Sv32 has 1024 entries per level
++#[cfg(not(any(target_arch = "arm", target_arch = "riscv32")))]
+ const ENTRY_COUNT: usize = 512; // 512 entries per table
+ 
+ /// Extract the L1 (first-level) page table index from a virtual address.
+@@ -18,6 +20,12 @@
+ /// For ARMv7-A:
+ /// - L1 uses bits[31:20] of the virtual address (12 bits = 4096 entries)
+ /// - Each L1 entry covers 1MB of virtual address space
++#[cfg(target_arch = "riscv32")]
++const fn p1_index(vaddr: usize) -> usize {
++    (vaddr >> 22) & 0x3FF // bits[31:22] for Sv32
++}
++
++#[cfg(not(target_arch = "riscv32"))]
+ const fn p1_index(vaddr: usize) -> usize {
+     (vaddr >> 20) & 0xFFF // bits[31:20] for 1MB sections
+ }
+@@ -27,6 +35,12 @@
+ /// For ARMv7-A:
+ /// - L2 uses bits[19:12] of the virtual address (8 bits = 256 entries)
+ /// - Each L2 entry covers 4KB of virtual address space
++#[cfg(target_arch = "riscv32")]
++const fn p2_index(vaddr: usize) -> usize {
++    (vaddr >> 12) & 0x3FF // bits[21:12] for Sv32 4KB pages
++}
++
++#[cfg(not(target_arch = "riscv32"))]
+ const fn p2_index(vaddr: usize) -> usize {
+     (vaddr >> 12) & 0xFF // bits[19:12] for 4KB pages
+ }

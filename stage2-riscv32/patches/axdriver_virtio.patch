@@ -1,0 +1,12 @@
+diff -ru /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/axdriver_virtio-0.1.4-preview.3/src/lib.rs axdriver_virtio/src/lib.rs
+--- /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/axdriver_virtio-0.1.4-preview.3/src/lib.rs	2006-07-24 09:21:28.000000000 +0800
++++ axdriver_virtio/src/lib.rs	2026-12-10 11:40:58.437546686 +0800
+@@ -79,6 +79,8 @@
+ 
+     #[cfg(target_arch = "x86_64")]
+     const PCI_IRQ_BASE: usize = 0x20;
++    #[cfg(target_arch = "riscv32")]
++    const PCI_IRQ_BASE: usize = 0x20;
+     #[cfg(target_arch = "riscv64")]
+     const PCI_IRQ_BASE: usize = 0x20;
+     #[cfg(target_arch = "loongarch64")]

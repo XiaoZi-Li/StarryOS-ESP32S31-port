@@ -1,0 +1,11 @@
+diff -ru /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/axio-0.3.0-pre.1/src/lib.rs axio/src/lib.rs
+--- /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/axio-0.3.0-pre.1/src/lib.rs	2006-07-24 09:21:28.000000000 +0800
++++ axio/src/lib.rs	2026-12-10 11:40:58.437546686 +0800
+@@ -1,6 +1,7 @@
+ #![doc = include_str!("../README.md")]
+ #![cfg_attr(not(doc), no_std)]
+ #![feature(doc_cfg)]
++#![feature(core_io)]
+ #![feature(core_io_borrowed_buf)]
+ #![feature(min_specialization)]
+ #![feature(maybe_uninit_fill)]

@@ -1,5 +1,6 @@
+diff -ru /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/axcpu-0.3.0-preview.8/src/riscv/asm.rs axcpu/src/riscv/asm.rs
 --- /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/axcpu-0.3.0-preview.8/src/riscv/asm.rs	2006-07-24 09:21:28.000000000 +0800
-+++ patches/axcpu/src/riscv/asm.rs	2026-12-10 11:27:34.803695738 +0800
++++ axcpu/src/riscv/asm.rs	2026-12-10 11:27:34.803695738 +0800
 @@ -72,7 +72,13 @@
  /// This function is unsafe as it changes the virtual memory address space.
  #[inline]

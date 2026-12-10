@@ -1,0 +1,44 @@
+diff -ru /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/axfs_devfs-0.1.2/src/urandom.rs axfs_devfs/src/urandom.rs
+--- /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/axfs_devfs-0.1.2/src/urandom.rs	2006-07-24 09:21:28.000000000 +0800
++++ axfs_devfs/src/urandom.rs	2026-12-10 11:40:58.437546686 +0800
+@@ -1,18 +1,18 @@
+ use axfs_vfs::{VfsNodeAttr, VfsNodeOps, VfsNodePerm, VfsNodeType, VfsResult};
+-use core::sync::atomic::{AtomicU64, Ordering};
++use core::sync::atomic::{AtomicU32, Ordering};
+ 
+ /// A urandom device behaves like `/dev/urandom`.
+ ///
+ /// It produces random bytes when read.
+ pub struct UrandomDev {
+-    seed: AtomicU64,
++    seed: AtomicU32,
+ }
+ 
+ impl UrandomDev {
+     /// Create a new instance of the urandom device.
+     pub const fn new(seed: u64) -> Self {
+         Self {
+-            seed: AtomicU64::new(seed),
++            seed: AtomicU32::new(seed as u32),
+         }
+     }
+ 
+@@ -23,13 +23,13 @@
+ 
+     /// LCG pseudo-random number generator
+     fn next_u64(&self) -> u64 {
+-        let new_seed = self
++        let s = self
+             .seed
+             .load(Ordering::SeqCst)
+-            .wrapping_mul(6364136223846793005)
+-            + 1;
+-        self.seed.store(new_seed, Ordering::SeqCst);
+-        new_seed
++            .wrapping_mul(1664525)
++            .wrapping_add(1013904223);
++        self.seed.store(s, Ordering::SeqCst);
++        ((s as u64) << 32) | (s.rotate_left(16) as u64)
+     }
+ }
+ 

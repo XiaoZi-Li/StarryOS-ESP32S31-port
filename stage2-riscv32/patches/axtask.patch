@@ -1,0 +1,23 @@
+diff -ru /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/axtask-0.3.0-preview.2/src/task.rs axtask/src/task.rs
+--- /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/axtask-0.3.0-preview.2/src/task.rs	2006-07-24 09:21:28.000000000 +0800
++++ axtask/src/task.rs	2026-12-10 11:45:30.074124330 +0800
+@@ -9,7 +9,7 @@
+     mem::ManuallyDrop,
+     ops::Deref,
+     ptr::NonNull,
+-    sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, AtomicU64, Ordering},
++    sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, Ordering},
+     task::{Context, Poll},
+ };
+ 
+@@ -96,8 +96,8 @@
+ 
+ impl TaskId {
+     fn new() -> Self {
+-        static ID_COUNTER: AtomicU64 = AtomicU64::new(1);
+-        Self(ID_COUNTER.fetch_add(1, Ordering::Relaxed))
++        static ID_COUNTER: AtomicU32 = AtomicU32::new(1);
++        Self(ID_COUNTER.fetch_add(1, Ordering::Relaxed) as u64)
+     }
+ 
+     /// Convert the task ID to a `u64`.

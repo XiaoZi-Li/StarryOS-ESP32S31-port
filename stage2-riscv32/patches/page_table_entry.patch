@@ -1,0 +1,84 @@
+diff -ru /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/page_table_entry-0.6.1/src/arch/riscv.rs page_table_entry/src/arch/riscv.rs
+--- /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/page_table_entry-0.6.1/src/arch/riscv.rs	2006-07-24 09:21:28.000000000 +0800
++++ page_table_entry/src/arch/riscv.rs	2026-12-10 11:38:19.253866549 +0800
+@@ -180,3 +180,80 @@
+             .finish()
+     }
+ }
++
++
++/// Sv32 page table entry for RV32 systems.
++#[derive(Clone, Copy)]
++#[repr(transparent)]
++pub struct Rv32PTE(u32);
++
++impl Rv32PTE {
++    // bits 10..32 (PPN 22 bits)
++    const PHYS_ADDR_MASK: u32 = u32::MAX - ((1 << 10) - 1);
++
++    /// Creates an empty descriptor with all bits set to zero.
++    pub const fn empty() -> Self {
++        Self(0)
++    }
++}
++
++impl GenericPTE for Rv32PTE {
++    fn new_page(paddr: PhysAddr, mflags: MappingFlags, _is_huge: bool) -> Self {
++        let flags = PTEFlags::from(mflags);
++        debug_assert!(flags.intersects(PTEFlags::R | PTEFlags::X));
++        Self(flags.bits() as u32 | ((paddr.as_usize() >> 2) as u32 & Self::PHYS_ADDR_MASK))
++    }
++
++    fn new_table(paddr: PhysAddr) -> Self {
++        Self(PTEFlags::V.bits() as u32 | ((paddr.as_usize() >> 2) as u32 & Self::PHYS_ADDR_MASK))
++    }
++
++    fn paddr(&self) -> PhysAddr {
++        PhysAddr::from((((self.0 & Self::PHYS_ADDR_MASK) as u64) << 2) as usize)
++    }
++
++    fn flags(&self) -> MappingFlags {
++        PTEFlags::from_bits_truncate(self.0 as usize).into()
++    }
++
++    fn set_paddr(&mut self, paddr: PhysAddr) {
++        self.0 = (self.0 & !Self::PHYS_ADDR_MASK)
++            | ((paddr.as_usize() as u32 >> 2) & Self::PHYS_ADDR_MASK);
++    }
++
++    fn set_flags(&mut self, flags: MappingFlags, _is_huge: bool) {
++        let flags = PTEFlags::from(flags);
++        debug_assert!(flags.intersects(PTEFlags::R | PTEFlags::X));
++        self.0 = (self.0 & Self::PHYS_ADDR_MASK) | flags.bits() as u32;
++    }
++
++    fn bits(self) -> usize {
++        self.0 as usize
++    }
++
++    fn is_unused(&self) -> bool {
++        self.0 == 0
++    }
++
++    fn is_present(&self) -> bool {
++        PTEFlags::from_bits_truncate(self.0 as usize).contains(PTEFlags::V)
++    }
++
++    fn is_huge(&self) -> bool {
++        PTEFlags::from_bits_truncate(self.0 as usize).intersects(PTEFlags::R | PTEFlags::X)
++    }
++
++    fn clear(&mut self) {
++        self.0 = 0
++    }
++}
++
++impl fmt::Debug for Rv32PTE {
++    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
++        let mut f = f.debug_struct("Rv32PTE");
++        f.field("raw", &self.0)
++            .field("paddr", &self.paddr())
++            .field("flags", &self.flags())
++            .finish()
++    }
++}
