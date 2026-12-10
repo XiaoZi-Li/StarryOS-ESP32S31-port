@@ -36,6 +36,7 @@ boot-stack-size = 0x8000            # uint
 mmio-ranges = [
     [0x10a0_0000, 0x2_0000],        # S-mode CLIC window
     [0x2038_a000, 0x1000],          # UART0
+    [0x2058_2000, 0x2000],          # IO MUX + GPIO
     [0x2058_5000, 0x1000],          # interrupt matrix (both harts)
 ]                                   # [(uint, uint)]
 # No PCI, no virtio, no RTC on this board.

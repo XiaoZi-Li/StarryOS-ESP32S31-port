@@ -166,7 +166,34 @@ a1=0x5040ff08  a3=0x0  a2=0x0
 3. 在该 Inode 上加 magic 字段，出现时立刻定位是构造为空还是被覆盖；
 4. 对比 QEMU 与板上的 `axfs-ng` 文件缓存淘汰路径（板级慢 30 倍，可能放大竞态）。
 
-## 七、产物与脚本
+## 七、RGB 心跳稳定性测试
+
+板上 RGB 灯是 GPIO60 上的 WS2812。为了让系统在 hello 退出后继续运行，内核加了一个
+`s31-led` 任务（`kernel/src/board.rs`）：
+
+- GPIO60 走 GPIO 外设（IO MUX `MCU_SEL=1`，输出矩阵 `OUT_SEL=256`），
+  GPIO32..63 的置位/清零寄存器是 `OUT1_W1TS/OUT1_W1TC`，位 28；
+- WS2812 用 GPIO 软件翻转发送（RMT 驱动未移植），每帧 24 bit，发帧期间关中断约 30 µs；
+- 颜色循环：红 → 绿 → 蓝 → 黄 → 灭，每 500 ms 一次；
+- 每次同时串口打印 `[s31-led] heartbeat N: rgb=(r,g,b)`。
+
+真机日志（20 秒）：
+
+```
+HELLO-FROM-S31-USERSPACE
+[s31-led] heartbeat 1: rgb=(0,255,0)
+[s31-led] heartbeat 2: rgb=(0,0,255)
+...
+[s31-led] heartbeat 32: rgb=(0,0,255)
+```
+
+心跳持续、间隔稳定，说明定时器中断、`axtask` 调度、`sleep`、UART 和 GPIO 输出都在工作；
+灯珠颜色是否按序变化可直接肉眼确认。
+
+> 当前板子刷的就是这个稳定性镜像：先跑 hello 用户态，退出后主任务 `park()`，
+> LED 心跳继续运行，不再关机。
+
+## 八、产物与脚本
 
 | 脚本 | 作用 |
 |---|---|

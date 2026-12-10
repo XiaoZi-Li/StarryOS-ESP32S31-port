@@ -27,7 +27,12 @@ fn run(script: &str) {
 #[unsafe(no_mangle)]
 fn main() {
     #[cfg(feature = "esp32s31")]
-    run(include_str!("init-board.sh"));
+    {
+        starry_kernel::board::spawn_led_task();
+        run(include_str!("init-board.sh"));
+        // The hello test exits; keep the board alive for the LED heartbeat.
+        starry_kernel::board::park();
+    }
 
     #[cfg(not(feature = "esp32s31"))]
     run(include_str!("init.sh"));
