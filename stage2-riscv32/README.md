@@ -91,6 +91,7 @@ optional = true
 > 第二次实验（2026-12-10）：工具链选型与 axcpu 的 Sv32 补丁见 [experiment-02-toolchain-and-axcpu.md](experiment-02-toolchain-and-axcpu.md)。
 > 第三次实验（2026-12-10）：Sv32 页表与 11 个 crate 的补丁见 [experiment-03-sv32-and-patches.md](experiment-03-sv32-and-patches.md)。
 > 第四次实验（2026-12-10）：补齐 lwext4 工具链与网络层，进入内核主体见 [experiment-04-lwext4-and-kernel.md](experiment-04-lwext4-and-kernel.md)。
+> 第五次实验（2026-12-10）：内核第一轮，发现 32 位 syscall ABI 差异见 [experiment-05-kernel-syscall-abi.md](experiment-05-kernel-syscall-abi.md)。
 
 1. 给工具链装 target：
 

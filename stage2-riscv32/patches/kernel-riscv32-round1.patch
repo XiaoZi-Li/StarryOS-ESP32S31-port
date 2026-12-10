@@ -1,0 +1,238 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 7d102c1..44619d8 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -329,8 +329,6 @@ dependencies = [
+ [[package]]
+ name = "axcpu"
+ version = "0.3.0-preview.8"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "361edfc761188b19fb3d906b0b155942a6290068ee88d42f3b1f0ce31dcd099e"
+ dependencies = [
+  "aarch64-cpu 11.2.0",
+  "axbacktrace",
+@@ -444,8 +442,6 @@ dependencies = [
+ [[package]]
+ name = "axdriver_virtio"
+ version = "0.1.4-preview.3"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "da6c36cc900745f3bab9de0dd8d5a2d5ac720a253937b3c5f3ab81bbb9c9e139"
+ dependencies = [
+  "axdriver_base",
+  "axdriver_block",
+@@ -568,8 +564,6 @@ dependencies = [
+ [[package]]
+ name = "axfs-ng-vfs"
+ version = "0.1.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "75b3fc5c71051e9ae0b29700aa6eb676b7dadb91be3415d2b374cc8d2a2d37c6"
+ dependencies = [
+  "axerrno 0.2.2",
+  "axpoll",
+@@ -585,8 +579,6 @@ dependencies = [
+ [[package]]
+ name = "axfs_devfs"
+ version = "0.1.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "81b87ae981272ca8d5d8f106a4452c63f4b5ac36e17ee8f848ee1b250538b9f8"
+ dependencies = [
+  "axfs_vfs",
+  "log",
+@@ -618,8 +610,6 @@ dependencies = [
+ [[package]]
+ name = "axhal"
+ version = "0.3.0-preview.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "2b721414abb9554522acdc0495cef83eadfc7d47257fe3c979e655c982d79588"
+ dependencies = [
+  "axalloc",
+  "axconfig",
+@@ -657,8 +647,6 @@ dependencies = [
+ [[package]]
+ name = "axio"
+ version = "0.3.0-pre.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "f6ce41624ae4e7ef942ebe3ac3aa3ce5d64340e8f23fb29bbd0007e9765544b4"
+ dependencies = [
+  "autocfg",
+  "axerrno 0.2.2",
+@@ -708,8 +696,6 @@ dependencies = [
+ [[package]]
+ name = "axnet"
+ version = "0.3.0-preview.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "b03ce184f77f748369b6fa315385e2093c159d1a08d6ce18beec9fad6d2c27f6"
+ dependencies = [
+  "axdriver",
+  "axerrno 0.2.2",
+@@ -727,8 +713,6 @@ dependencies = [
+ [[package]]
+ name = "axnet-ng"
+ version = "0.3.0-preview.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "a3a33a22c3b07301d1cf096021a1f048c0d48b02d5fc034c237fb9968dc06da2"
+ dependencies = [
+  "async-channel",
+  "async-trait",
+@@ -967,8 +951,6 @@ dependencies = [
+ [[package]]
+ name = "axsync"
+ version = "0.3.0-preview.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "4fb8e90184332ae787f483a256561c6c4eecc4b5b41e06d3850fbd524a8c6a98"
+ dependencies = [
+  "axtask",
+  "event-listener",
+@@ -979,8 +961,6 @@ dependencies = [
+ [[package]]
+ name = "axtask"
+ version = "0.3.0-preview.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "bc45120776afddf28b19bb7aba87e379c5779cf28a8f7884943a4821caeec774"
+ dependencies = [
+  "axconfig",
+  "axerrno 0.2.2",
+@@ -2263,8 +2243,6 @@ dependencies = [
+ [[package]]
+ name = "page_table_entry"
+ version = "0.6.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "8e9a63b9b86d32f64c3874a90936939281d045ef1751d0aca3d82d5e4e06b2ef"
+ dependencies = [
+  "aarch64-cpu 11.2.0",
+  "bitflags 2.11.0",
+@@ -2275,8 +2253,6 @@ dependencies = [
+ [[package]]
+ name = "page_table_multiarch"
+ version = "0.6.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "42c5b75d5d9bdbee44c827b0dd2766fa3d478a76b9c6735419228089d1b24536"
+ dependencies = [
+  "arrayvec",
+  "axerrno 0.1.2",
+@@ -3042,6 +3018,7 @@ dependencies = [
+  "ouroboros",
+  "page_table_multiarch",
+  "percpu",
++ "portable-atomic",
+  "rand",
+  "ringbuf",
+  "riscv 0.16.0",
+diff --git a/Cargo.toml b/Cargo.toml
+index cfcf9a3..c0dfe4d 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -84,3 +84,17 @@ optional = true
+ [package.metadata.vendor-filter]
+ platforms = ["riscv64gc-unknown-none-elf", "loongarch64-unknown-none-softfloat"]
+ all-features = true
++
++[patch.crates-io]
++axcpu = { path = "patches/axcpu" }
++page_table_entry = { path = "patches/page_table_entry" }
++page_table_multiarch = { path = "patches/page_table_multiarch" }
++axio = { path = "patches/axio" }
++axfs_devfs = { path = "patches/axfs_devfs" }
++axfs-ng-vfs = { path = "patches/axfs-ng-vfs" }
++axdriver_virtio = { path = "patches/axdriver_virtio" }
++axhal = { path = "patches/axhal" }
++axtask = { path = "patches/axtask" }
++axsync = { path = "patches/axsync" }
++axnet = { path = "patches/axnet" }
++axnet-ng = { path = "patches/axnet-ng" }
+diff --git a/kernel/Cargo.toml b/kernel/Cargo.toml
+index 8064a3f..07e9329 100644
+--- a/kernel/Cargo.toml
++++ b/kernel/Cargo.toml
+@@ -15,6 +15,7 @@ memtrack = ["axfeat/dwarf", "axalloc/tracking", "dep:gimli"]
+ vsock = ["axfeat/vsock"]
+ 
+ [dependencies]
++portable-atomic = "1"
+ axfeat = { workspace = true, features = [
+     "fp-simd",
+     "irq",
+diff --git a/kernel/src/config/mod.rs b/kernel/src/config/mod.rs
+index 6a0d2eb..14c2274 100644
+--- a/kernel/src/config/mod.rs
++++ b/kernel/src/config/mod.rs
+@@ -5,6 +5,10 @@ cfg_if::cfg_if! {
+     #[rustfmt::skip]
+         mod riscv64;
+         pub use riscv64::*;
++    } else if #[cfg(target_arch = "riscv32")] {
++        #[rustfmt::skip]
++        mod riscv32;
++        pub use riscv32::*;
+     } else if #[cfg(target_arch = "loongarch64")] {
+         #[rustfmt::skip]
+         mod loongarch64;
+diff --git a/kernel/src/config/riscv32.rs b/kernel/src/config/riscv32.rs
+new file mode 100644
+index 0000000..bdc857d
+--- /dev/null
++++ b/kernel/src/config/riscv32.rs
+@@ -0,0 +1,27 @@
++//! Architecture-specific configurations for RISC-V 32-bit (Sv32).
++
++/// The size of the kernel stack.
++pub const KERNEL_STACK_SIZE: usize = 0x4_0000;
++
++/// The base address of the user space.
++pub const USER_SPACE_BASE: usize = 0x1000;
++/// The size of the user space (0x1000 .. 0x8000_0000).
++pub const USER_SPACE_SIZE: usize = 0x7fff_f000;
++
++/// The highest address of the user stack.
++pub const USER_STACK_TOP: usize = 0x8000_0000;
++/// The size of the user stack.
++pub const USER_STACK_SIZE: usize = 0x8_0000;
++
++/// The lowest address of the user heap.
++pub const USER_HEAP_BASE: usize = 0x4000_0000;
++/// The size of the user heap.
++pub const USER_HEAP_SIZE: usize = 0x1_0000;
++/// The maximum size of the user heap (for brk expansion).
++pub const USER_HEAP_SIZE_MAX: usize = 0x2000_0000;
++
++/// The base address for user interpreter.
++pub const USER_INTERP_BASE: usize = 0x400_0000;
++
++/// The address of signal trampoline (placed at top of user heap).
++pub const SIGNAL_TRAMPOLINE: usize = 0x6000_1000;
+diff --git a/kernel/src/file/event.rs b/kernel/src/file/event.rs
+index b1bc773..b6bdff9 100644
+--- a/kernel/src/file/event.rs
++++ b/kernel/src/file/event.rs
+@@ -1,10 +1,11 @@
+ use alloc::{borrow::Cow, sync::Arc};
+ use core::{
+-    sync::atomic::{AtomicBool, AtomicU64, Ordering},
++    sync::atomic::{AtomicBool, Ordering},
+     task::Context,
+ };
+ 
+ use axerrno::AxError;
++use portable_atomic::AtomicU64;
+ use axpoll::{IoEvents, PollSet, Pollable};
+ use axtask::future::{block_on, poll_io};
+ 
+diff --git a/kernel/src/syscall/ipc/msg.rs b/kernel/src/syscall/ipc/msg.rs
+index 9aed4b6..1230fdb 100644
+--- a/kernel/src/syscall/ipc/msg.rs
++++ b/kernel/src/syscall/ipc/msg.rs
+@@ -740,11 +740,11 @@ pub fn sys_msgctl(msqid: i32, cmd: i32, buf: usize) -> AxResult<isize> {
+             msg_stime: 0,
+             msg_rtime: 0,
+             msg_ctime: 0,
+-            msg_cbytes: msg_manager.total_bytes() as u64,
++            msg_cbytes: msg_manager.total_bytes() as __kernel_size_t,
+             // Use msg_qnum to return the number of allocated queues
+-            msg_qnum: msg_manager.queue_count() as u64,
++            msg_qnum: msg_manager.queue_count() as __kernel_size_t,
+             // Use msg_qbytes to return system limits or usage
+-            msg_qbytes: MSGMNB as u64,
++            msg_qbytes: MSGMNB as __kernel_size_t,
+             msg_lspid: Pid::from(0u32) as _,
+             msg_lrpid: Pid::from(0u32) as _,
+         };
