@@ -2,6 +2,10 @@
 
 把 [StarryOS](https://github.com/Starry-OS/StarryOS) 移植到 ESP32-S31（RV32，Sv32 MMU，16 MiB PSRAM）的过程记录。
 
+> **要直接复现，请看可复现构建包**
+> [XiaoZi-Li/StarryOS-ESP32S31](https://github.com/XiaoZi-Li/StarryOS-ESP32S31)：
+> 完整补丁、构建 / 刷写脚本与验证步骤。本仓库只保留逐日过程记录。
+
 > 本仓库是个人进展记录，不是 StarryOS 官方仓库。板子：ESP32-S31-Function-CoreBoard-1（模组 WROOM-3，16 MB Flash / 16 MB PSRAM）。
 
 ## 进度
