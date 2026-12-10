@@ -45,7 +45,7 @@ I (412) oct_psram: BurstType    : 0x00 ( Wrap)
 I (417) oct_psram: BurstLen     : 0x03 (2048 Byte)
 I (421) oct_psram: BitMode      : 0x00 (X8 Mode)
 I (425) oct_psram: Readlatency  : 0x06 (18 cycles@Fixed)
-I (431) oct_psram: DriveStrength: 0x00 (1/1)
+I (430) oct_psram: DriveStrength: 0x00 (1/1)
 I (435) MSPI Timing: Enter psram timing tuning
 I (584) esp_psram: Found 16MB PSRAM device
 I (584) esp_psram: Speed: 250MHz
@@ -81,8 +81,8 @@ I (706) coexist: coexist rom version cdcf52b
 I (710) main_task: Started on CPU0
 I (720) main_task: Calling app_main()
 I (740) s31-linux-loader: opensbi copied: flash=0x00010000 size=0x00030000 psram=0x50f00000
-I (1350) s31-linux-loader: kernel copied: flash=0x00210000 file=0x003ff000 memory=0x00e00000 psram=0x50000000
-I (1350) s31-linux-loader: handoff: OpenSBI=0x50f00000 kernel=0x50000000
+I (1360) s31-linux-loader: kernel copied: flash=0x00210000 file=0x003ff000 memory=0x00e00000 psram=0x50000000
+I (1360) s31-linux-loader: handoff: OpenSBI=0x50f00000 kernel=0x50000000
 I (1360) stats: *********************************************************************
 I (1370) stats:                 ESP-Hosted Firmware version :: NG-1.0.6.0.30                        
 I (1380) stats:                 Transport used :: USB only                      
@@ -92,7 +92,7 @@ I (1390) FW_MAIN: - WLAN over USB
 I (1400) FW_MAIN: - WLAN monitor mode
 I (1400) FW_MAIN: - GCMP
 I (1400) FW_BT: - BT/BLE
-I (1400) FW_BT:    - HCI Over USB
+I (1410) FW_BT:    - HCI Over USB
 I (1410) FW_BT:    - BT/BLE dual mode
 I (1410) FW_MAIN: Capabilities: 0xf18
 pp rom version: 395df10
@@ -111,7 +111,7 @@ I (1470) wifi:Init static tx FG buffer num: 2
 I (1470) wifi:Init static rx buffer size: 1700 (rxctrl:64, csi:512)
 I (1480) wifi:Init static rx buffer num: 10
 I (1480) wifi:Init dynamic rx buffer num: 32
-I (1480) wifi_init: rx ba win: 6
+I (1490) wifi_init: rx ba win: 6
 I (1490) wifi_init: accept mbox: 6
 I (1490) wifi_init: tcpip mbox: 32
 I (1490) wifi_init: udp mbox: 6
@@ -140,11 +140,11 @@ I (2580) BLE_INIT: Bluetooth MAC: 1c:29:04:d1:ff:1b
 I (2580) BREDR_INIT: BT controller compile version [beae498]
 I (2660) BTDM_INIT: BTDM controller init OK
 I (2660) phy_init: phy_version 100,dd4c590,Jul 14 2026,10:33:03
-I (2730) phy: libbtbb version: d5590f7, Jul 14 2026, 10:33:07
-I (2730) FW_BT: Bluetooth controller activated at runtime
+I (2720) phy: libbtbb version: d5590f7, Jul 14 2026, 10:33:07
+I (2720) FW_BT: Bluetooth controller activated at runtime
 I (2730) FW_RCP_OT: OpenThread RCP ready over ESP-Hosted
 I (2730) OPENTHREAD: OpenThread enter mainloop
-I (2740) s31-linux-loader: hart 0 resident, heap: 338244 bytes free, 77404 internal
+I (2730) s31-linux-loader: hart 0 resident, heap: 338244 bytes free, 77404 internal
 
 OpenSBI v1.0.0-rc3
    ____                    _____ ____ _____
@@ -205,112 +205,86 @@ Boot HART MHPM Info         : 0 (0x00000000)
 Boot HART Debug Triggers    : 4 triggers
 Boot HART MIDELEG           : 0x00000000
 Boot HART MEDELEG           : 0x0000b100
-
-       d8888                            .d88888b.   .d8888b.
-      d88888                           d88P" "Y88b d88P  Y88b
-     d88P888                           888     888 Y88b.
-    d88P 888 888d888  .d8888b  .d88b.  888     888  "Y888b.
-   d88P  888 888P"   d88P"    d8P  Y8b 888     888     "Y88b.
-  d88P   888 888     888      88888888 888     888       "888
- d8888888888 888     Y88b.    Y8b.     Y88b. .d88P Y88b  d88P
-d88P     888 888      "Y8888P  "Y8888   "Y88888P"   "Y8888P"
-
-arch = riscv32
-platform = esp32s31
-target = riscv32imac-unknown-none-elf
-build_mode = release
-log_level = info
-backtrace = false
-smp = 1
-
-[37m[  2.561488 0 axruntime:161] [32mLogging is enabled.[m
-[m[37m[  2.567212 0 axruntime:162] [32mPrimary CPU 0 started, arg = 0x0.[m
-[m[37m[  2.574155 0 axruntime:164] [32mFound physcial memory regions:[m
-[m[37m[  2.580925 0 axruntime:166] [32m  [PA:0x10a00000, PA:0x10a20000) mmio (READ | WRITE | DEVICE | RESERVED)[m
-[m[37m[  2.591168 0 axruntime:166] [32m  [PA:0x2038a000, PA:0x2038b000) mmio (READ | WRITE | DEVICE | RESERVED)[m
-[m[37m[  2.601497 0 axruntime:166] [32m  [PA:0x20582000, PA:0x20584000) mmio (READ | WRITE | DEVICE | RESERVED)[m
-[m[37m[  2.611825 0 axruntime:166] [32m  [PA:0x20585000, PA:0x20586000) mmio (READ | WRITE | DEVICE | RESERVED)[m
-[m[37m[  2.622155 0 axruntime:166] [32m  [PA:0x50000000, PA:0x5013f000) .text (READ | EXECUTE | RESERVED)[m
-[m[37m[  2.631962 0 axruntime:166] [32m  [PA:0x5013f000, PA:0x5015c000) .rodata (READ | RESERVED)[m
-[m[37m[  2.641076 0 axruntime:166] [32m  [PA:0x5015c000, PA:0x50160000) .data .tdata .tbss .percpu (READ | WRITE | RESERVED)[m
-[m[37m[  2.652533 0 axruntime:166] [32m  [PA:0x50160000, PA:0x50168000) boot stack (READ | WRITE | RESERVED)[m
-[m[37m[  2.662602 0 axruntime:166] [32m  [PA:0x50168000, PA:0x5018d000) .bss (READ | WRITE | RESERVED)[m
-[m[37m[  2.672149 0 axruntime:166] [32m  [PA:0x5018d000, PA:0x50200000) free memory (READ | WRITE | FREE)[m
-[m[37m[  2.681958 0 axruntime:166] [32m  [PA:0x50200000, PA:0x503ff000) reserved (READ | WRITE | EXECUTE | RESERVED)[m
-[m[37m[  2.692720 0 axruntime:166] [32m  [PA:0x503ff000, PA:0x50e80000) free memory (READ | WRITE | FREE)[m
-[m[37m[  2.702529 0 axruntime:290] [32mInitialize global memory allocator...[m
-[m[37m[  2.709820 0 axruntime:291] [32m  use slab allocator.[m
-[m[37m[  2.884072 0 axruntime:201] [32mkernel aspace: [VA:0x40000000, VA:0xfffff000)[m
-[m[37m[  2.884122 0 axmm:91] [32mInitialize virtual memory management...[m
-[m[37m[  2.889641 0 axruntime:213] [32mInitialize platform devices...[m
-[m[37m[  2.894580 0 axtask::api:83] [32mInitialize scheduling...[m
-[m[37m[  2.900944 0 axtask::api:88] [32m  use Round-robin scheduler.[m
-[m[37m[  2.907389 0 axdriver:173] [32mInitialize device drivers...[m
-[m[37m[  2.913812 0 axdriver:174] [32m  device model: static[m
-[m[37m[  2.919714 0 axdriver::drivers:82] [32mramdisk rootfs: pa=0x50200000 size=0x1ff000[m
-[m[37m[  2.996021 0 axdriver:140] [32mregistered a new Block device: "ramdisk"[m
-[m[37m[  2.996072 0 axfs_ng:25] [32mInitialize filesystem subsystem...[m
-[m[37m[  2.999116 0 axfs_ng:28] [32m  use block device 0: "ramdisk"[m
-[m[37m[  3.005827 0 axfs_ng:31] [32m  filesystem type: "ext4"[m
-[m[37m[  3.011629 0 axruntime:256] [32mInitialize interrupt handlers...[m
-[m[37m[  3.018512 0 axruntime:268] [32mPrimary CPU 0 init OK.[m
-[m
-====================================================
-StarryOS on ESP32-S31  (riscv32 / Sv32)
-port bring-up OK: loader -> OpenSBI -> S-mode
-PSRAM 16 MB | UART0 115200 | CLIC timer 320 MHz
-type: serial console (SSH not enabled yet)
-====================================================
-[37m[  3.050374 0:2 starry_kernel::pseudofs:62] [32mInitialize pseudofs...[m
-[m[s31-led] heartbeat 0: rgb=(255,0,0)
-[37m[  3.061702 0:2 starry_kernel::pseudofs:56] [32mMounted devfs at /dev[m
-[m[37m[  3.068456 0:2 starry_kernel::pseudofs:56] [32mMounted tmpfs at /dev/shm[m
-[m[37m[  3.076013 0:2 starry_kernel::pseudofs:56] [32mMounted tmpfs at /tmp[m
-[m[37m[  3.083289 0:2 starry_kernel::pseudofs:56] [32mMounted proc at /proc[m
-[m[37m[  3.090480 0:2 starry_kernel::pseudofs:56] [32mMounted tmpfs at /sys[m
-[m[37m[  3.098246 0:2 starry_kernel::task::timer:271] [32mInitialize alarm...[m
-[m[37m[  3.108200 0:7 starry_kernel::task::user:22] [32mEnter user space: ip=0x10054, sp=0x3ffffee0[m
-[mHELLO-FROM-S31-USERSPACE
- [37m[  3.116434 0:7 starry_kernel::task::ops:204] [32mTask(7, "sh") exit with code: 0[m
-[m[37m[  3.124815 0:2 starry_kernel::entry:76] [32mInit process exited with code: 0[m
-[m[s31-led] heartbeat 1: rgb=(0,255,0)
-[s31-led] heartbeat 2: rgb=(0,0,255)
-[s31-led] heartbeat 3: rgb=(255,255,0)
-[s31-led] heartbeat 4: rgb=(0,0,0)
-[s31-led] heartbeat 5: rgb=(255,0,0)
-[s31-led] heartbeat 6: rgb=(0,255,0)
-[s31-led] heartbeat 7: rgb=(0,0,255)
-[s31-led] heartbeat 8: rgb=(255,255,0)
-[s31-led] heartbeat 9: rgb=(0,0,0)
-[s31-led] heartbeat 10: rgb=(255,0,0)
-[s31-led] heartbeat 11: rgb=(0,255,0)
-[s31-led] heartbeat 12: rgb=(0,0,255)
-[s31-led] heartbeat 13: rgb=(255,255,0)
-[s31-led] heartbeat 14: rgb=(0,0,0)
-[s31-led] heartbeat 15: rgb=(255,0,0)
-[s31-led] heartbeat 16: rgb=(0,255,0)
-[s31-led] heartbeat 17: rgb=(0,0,255)
-[s31-led] heartbeat 18: rgb=(255,255,0)
-[s31-led] heartbeat 19: rgb=(0,0,0)
-[s31-led] heartbeat 20: rgb=(255,0,0)
-[s31-led] heartbeat 21: rgb=(0,255,0)
-[s31-led] heartbeat 22: rgb=(0,0,255)
-[s31-led] heartbeat 23: rgb=(255,255,0)
-[s31-led] heartbeat 24: rgb=(0,0,0)
-[s31-led] heartbeat 25: rgb=(255,0,0)
-[s31-led] heartbeat 26: rgb=(0,255,0)
-[s31-led] heartbeat 27: rgb=(0,0,255)
-[s31-led] heartbeat 28: rgb=(255,255,0)
-[s31-led] heartbeat 29: rgb=(0,0,0)
-[s31-led] heartbeat 30: rgb=(255,0,0)
-[s31-led] heartbeat 31: rgb=(0,255,0)
-[s31-led] heartbeat 32: rgb=(0,0,255)
-[s31-led] heartbeat 33: rgb=(255,255,0)
-[s31-led] heartbeat 34: rgb=(0,0,0)
-[s31-led] heartbeat 35: rgb=(255,0,0)
-[s31-led] heartbeat 36: rgb=(0,255,0)
-[s31-led] heartbeat 37: rgb=(0,0,255)
-[s31-led] heartbeat 38: rgb=(255,255,0)
-[s31-led] heartbeat 39: rgb=(0,0,0)
-[s31-led] heartbeat 40: rgb=(255,0,0)
-[s31-led] heartbeat 41: rgb=(0,255,0)
+
+       d8888                            .d88888b.   .d8888b.
+      d88888                           d88P" "Y88b d88P  Y88b
+     d88P888                           888     888 Y88b.
+    d88P 888 888d888  .d8888b  .d88b.  888     888  "Y888b.
+   d88P  888 888P"   d88P"    d8P  Y8b 888     888     "Y88b.
+  d88P   888 888     888      88888888 888     888       "888
+ d8888888888 888     Y88b.    Y8b.     Y88b. .d88P Y88b  d88P
+d88P     888 888      "Y8888P  "Y8888   "Y88888P"   "Y8888P"
+
+arch = riscv32
+platform = esp32s31
+target = riscv32imac-unknown-none-elf
+build_mode = release
+log_level = info
+backtrace = false
+smp = 1
+
+[37m[  2.561693 0 axruntime:161] [32mLogging is enabled.[m
+[m[37m[  2.567504 0 axruntime:162] [32mPrimary CPU 0 started, arg = 0x0.[m
+[m[37m[  2.574534 0 axruntime:164] [32mFound physcial memory regions:[m
+[m[37m[  2.581389 0 axruntime:166] [32m  [PA:0x10a00000, PA:0x10a20000) mmio (READ | WRITE | DEVICE | RESERVED)[m
+[m[37m[  2.591719 0 axruntime:166] [32m  [PA:0x2038a000, PA:0x2038b000) mmio (READ | WRITE | DEVICE | RESERVED)[m
+[m[37m[  2.602135 0 axruntime:166] [32m  [PA:0x20582000, PA:0x20584000) mmio (READ | WRITE | DEVICE | RESERVED)[m
+[m[37m[  2.612550 0 axruntime:166] [32m  [PA:0x20585000, PA:0x20586000) mmio (READ | WRITE | DEVICE | RESERVED)[m
+[m[37m[  2.622966 0 axruntime:166] [32m  [PA:0x50000000, PA:0x5013f000) .text (READ | EXECUTE | RESERVED)[m
+[m[37m[  2.632861 0 axruntime:166] [32m  [PA:0x5013f000, PA:0x5015c000) .rodata (READ | RESERVED)[m
+[m[37m[  2.642061 0 axruntime:166] [32m  [PA:0x5015c000, PA:0x50160000) .data .tdata .tbss .percpu (READ | WRITE | RESERVED)[m
+[m[37m[  2.653605 0 axruntime:166] [32m  [PA:0x50160000, PA:0x50168000) boot stack (READ | WRITE | RESERVED)[m
+[m[37m[  2.663760 0 axruntime:166] [32m  [PA:0x50168000, PA:0x5018d000) .bss (READ | WRITE | RESERVED)[m
+[m[37m[  2.673395 0 axruntime:166] [32m  [PA:0x5018d000, PA:0x50200000) free memory (READ | WRITE | FREE)[m
+[m[37m[  2.683290 0 axruntime:166] [32m  [PA:0x50200000, PA:0x503ff000) reserved (READ | WRITE | EXECUTE | RESERVED)[m
+[m[37m[  2.694139 0 axruntime:166] [32m  [PA:0x503ff000, PA:0x50e80000) free memory (READ | WRITE | FREE)[m
+[m[37m[  2.704035 0 axruntime:290] [32mInitialize global memory allocator...[m
+[m[37m[  2.711413 0 axruntime:291] [32m  use slab allocator.[m
+[m[37m[  2.885750 0 axruntime:201] [32mkernel aspace: [VA:0x40000000, VA:0xfffff000)[m
+[m[37m[  2.885958 0 axmm:91] [32mInitialize virtual memory management...[m
+[m[37m[  2.892113 0 axruntime:213] [32mInitialize platform devices...[m
+[m[37m[  2.897116 0 axtask::api:83] [32mInitialize scheduling...[m
+[m[37m[  2.903584 0 axtask::api:88] [32m  use Round-robin scheduler.[m
+[m[37m[  2.910114 0 axdriver:173] [32mInitialize device drivers...[m
+[m[37m[  2.916623 0 axdriver:174] [32m  device model: static[m
+[m[37m[  2.922612 0 axdriver::drivers:80] [32mstatic ramdisk rootfs: pa=0x50200000 size=0x1ff000[m
+[m[37m[  2.931726 0 axdriver:140] [32mregistered a new Block device: "ramdisk"[m
+[m[37m[  2.939279 0 axfs_ng:25] [32mInitialize filesystem subsystem...[m
+[m[37m[  2.946135 0 axfs_ng:28] [32m  use block device 0: "ramdisk"[m
+[m[37m[  2.952922 0 axfs_ng:31] [32m  filesystem type: "ext4"[m
+[m[37m[  2.958818 0 axruntime:256] [32mInitialize interrupt handlers...[m
+[m[37m[  2.965777 0 axruntime:268] [32mPrimary CPU 0 init OK.[m
+[m
+====================================================
+StarryOS on ESP32-S31  (riscv32 / Sv32)
+port bring-up OK: loader -> OpenSBI -> S-mode
+PSRAM 16 MB | UART0 115200 | CLIC timer 320 MHz
+type: serial console (SSH not enabled yet)
+====================================================
+[37m[  2.998495 0:2 starry_kernel::pseudofs:62] [32mInitialize pseudofs...[m
+[m[s31-led] heartbeat 0: rgb=(255,0,0)
+[37m[  3.010482 0:2 starry_kernel::pseudofs:56] [32mMounted devfs at /dev[m
+[m[37m[  3.016733 0:2 starry_kernel::pseudofs:56] [32mMounted tmpfs at /dev/shm[m
+[m[37m[  3.024264 0:2 starry_kernel::pseudofs:56] [32mMounted tmpfs at /tmp[m
+[m[37m[  3.031660 0:2 starry_kernel::pseudofs:56] [32mMounted proc at /proc[m
+[m[37m[  3.038934 0:2 starry_kernel::pseudofs:56] [32mMounted tmpfs at /sys[m
+[m[37m[  3.046933 0:2 starry_kernel::task::timer:271] [32mInitialize alarm...[m
+[m[37m[  3.058718 0:7 starry_kernel::task::user:22] [32mEnter user space: ip=0x406ab78, sp=0x3ffffee0[m
+[mWelcome to Starry OS on ESP32-S31 (riscv32, single hart)!
+
+/ # [s31-led] heartbeat 1: rgb=(0,255,0)
+[s31-led] heartbeat 2: rgb=(0,0,255)
+[s31-led] heartbeat 3: rgb=(255,255,0)
+[s31-led] heartbeat 4: rgb=(0,0,0)
+[s31-led] heartbeat 5: rgb=(255,0,0)
+[s31-led] heartbeat 6: rgb=(0,255,0)
+[s31-led] heartbeat 7: rgb=(0,0,255)
+[s31-led] heartbeat 8: rgb=(255,255,0)
+[s31-led] heartbeat 9: rgb=(0,0,0)
+[s31-led] heartbeat 10: rgb=(255,0,0)
+[s31-led] heartbeat 11: rgb=(0,255,0)
+[s31-led] heartbeat 12: rgb=(0,0,255)
+[s31-led] heartbeat 13: rgb=(255,255,0)
+[s31-led] heartbeat 14: rgb=(0,0,0)
+[s31-led] heartbeat 15: rgb=(255,0,0)
+[s31-led] heartbeat 16: rgb=(0,255,0)

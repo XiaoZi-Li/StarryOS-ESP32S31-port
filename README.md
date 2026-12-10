@@ -21,7 +21,8 @@
   320 MHz mtimer 全部工作；内嵌 ext2 根文件系统；上电直接进入 BusyBox shell。
 - shell 可以 fork/exec 板上自带 BusyBox 的动态 applet，`/hello` 静态程序也能运行；
   `uname -a`、`ls /`、`ls /bin`、`cat /proc/meminfo`、`ps`、`free` 均正常返回。
-- RGB 心跳稳定性测试：GPIO60 上的 WS2812 每 500 ms 换色，串口持续打印心跳。
+- RGB 心跳稳定性测试：GPIO60 上的 WS2812 每 500 ms 换色，串口持续打印心跳；
+  2026-12-10 复测 25 秒共 49 次心跳、颜色循环正常。
 - 关键修复：
   - 物理 hart 1 → 逻辑 CPU 0；CLIC 按 `scause` bit31 判定中断；
   - S31 的 I-cache 需要厂商 SBI `0x09000612` 同步（`fence.i` 无效）；
@@ -36,6 +37,7 @@
 - 证据：[实验 08](stage2-riscv32/experiment-08-board-bringup.md)、
   [完整启动日志](stage2-riscv32/logs/board-boot-20261210.log)、
   [shell 交互日志](stage2-riscv32/logs/board-shell-20261210.log)、
+  [RGB 心跳日志](stage2-riscv32/logs/board-rgb-heartbeat-20261210.log)、
   [串口连接说明](stage2-riscv32/board-connect.md)。
 - 当前板子跑的就是 BusyBox shell 镜像，串口是 COM10/115200；
   SSH 需要网络驱动 + `net-ng` + sshd，尚未启用。原厂 Linux 整片备份可随时回退。

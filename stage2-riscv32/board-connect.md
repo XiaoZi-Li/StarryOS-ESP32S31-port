@@ -52,7 +52,9 @@ Linux starry 10.0.0 10.0.0 riscv32 GNU/Linux
 
 已归档的完整日志：
 [`logs/board-boot-20261210.log`](logs/board-boot-20261210.log)、
-[`logs/board-shell-20261210.log`](logs/board-shell-20261210.log)（含 `ps` / `free` 等命令）。
+[`logs/board-shell-20261210.log`](logs/board-shell-20261210.log)（含 `ps` / `free` 等命令）、
+[`logs/board-rgb-heartbeat-20261210.log`](logs/board-rgb-heartbeat-20261210.log)
+（25 秒 49 次 RGB 心跳，颜色循环正常）。
 
 ## 为什么现在不能 SSH
 
