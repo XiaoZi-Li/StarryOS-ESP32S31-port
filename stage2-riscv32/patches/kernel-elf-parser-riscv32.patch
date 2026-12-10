@@ -1,0 +1,65 @@
+diff -ruN /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/kernel-elf-parser-0.3.4/src/user_stack.rs /home/ljorjin/starry-esp32s31/StarryOS/patches/kernel-elf-parser/src/user_stack.rs
+--- /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/kernel-elf-parser-0.3.4/src/user_stack.rs	2006-07-24 09:21:28.000000000 +0800
++++ /home/ljorjin/starry-esp32s31/StarryOS/patches/kernel-elf-parser/src/user_stack.rs	2026-12-10 13:00:00.024105861 +0800
+@@ -77,23 +77,8 @@
+     let padding_null = "\0".repeat(8);
+     let sp = push(padding_null.as_bytes());
+ 
+-    push(&b"\0".repeat(sp % 16));
+-
+-    // Align stack to 16 bytes by padding if needed.
+-    // We will push following 8-byte items into stack:
+-    // - auxv (each entry is 2 * usize, so item count = auxv.len() * 2)
+-    // - envp (len + 1 for NULL terminator)
+-    // - argv (len + 1 for NULL terminator)
+-    // - argc (1 item)
+-    // Total items = auxv.len() * 2 + (envs.len() + 1) + (args.len() + 1) + 1
+-    //             = auxv.len() * 2 + envs.len() + args.len() + 3
+-    // If odd, the stack top will not be aligned to 16 bytes unless we add 8-byte
+-    // padding
+-    if (envs.len() + args.len() + 3) & 1 != 0 {
+-        push(padding_null.as_bytes());
+-    }
+-
+-    // Push auxiliary vectors
++    // Detect which auxiliary vectors are already present before computing the
++    // final stack alignment, because missing entries are appended below.
+     let mut has_random = false;
+     let mut has_execfn = false;
+     for entry in auxv.iter() {
+@@ -107,6 +92,23 @@
+             break;
+         }
+     }
++
++    push(&b"\0".repeat(sp % 16));
++
++    // Align the stack to 16 bytes. Compute the exact number of bytes that will
++    // be pushed below (the NULL terminators are 8 bytes, not pointer-sized).
++    let aux_entries = auxv.len() + (!has_random as usize) + (!has_execfn as usize);
++    let bytes_below = aux_entries * core::mem::size_of::<AuxEntry>()
++        + 8
++        + envs.len() * core::mem::size_of::<usize>()
++        + 8
++        + args.len() * core::mem::size_of::<usize>()
++        + core::mem::size_of::<usize>();
++    let pad = (16 - bytes_below % 16) % 16;
++    push(&alloc::vec![0u8; pad]);
++    let top_before_aux = push(&[]);
++
++    // Push auxiliary vectors
+     push(auxv.as_bytes());
+     if !has_random {
+         push(AuxEntry::new(AuxType::RANDOM, random_str_pos).as_bytes());
+@@ -123,7 +125,10 @@
+     // Push argc
+     let sp = push(args.len().as_bytes());
+ 
+-    assert!(sp % 16 == 0);
++    assert!(
++        sp % 16 == 0,
++        "user stack misaligned: sp={sp:#x}, top={top_before_aux:#x}, bytes={bytes_below:#x}, pad={pad}"
++    );
+ 
+     let mut result = Vec::with_capacity(data.len());
+     let (first, second) = data.as_slices();

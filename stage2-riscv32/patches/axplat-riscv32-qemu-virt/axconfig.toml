@@ -1,0 +1,102 @@
+# Architecture identifier.
+arch = "riscv32"                                # str
+# Platform identifier.
+platform = "riscv32-qemu-virt"                  # str
+# Platform package.
+package = "axplat-riscv32-qemu-virt"            # str
+
+#
+# Platform configs
+#
+[plat]
+# Maximum number of CPUs. For platforms that do not support runtime CPU number
+# detection, it's also the number of CPUs to boot.
+max-cpu-num = 1                     # uint
+# Base address of the whole physical memory.
+phys-memory-base = 0x8000_0000      # uint
+# Size of the whole physical memory. (128M)
+phys-memory-size = 0x800_0000       # uint
+# Base physical address of the kernel image. QEMU loads the 32-bit kernel
+# image at the 4 MiB boundary after the firmware.
+kernel-base-paddr = 0x8040_0000     # uint
+# Base virtual address of the kernel image. The kernel runs at the identity
+# mapped address because the 32-bit address space cannot hold a high-half map.
+kernel-base-vaddr = 0x8040_0000     # uint
+# Linear mapping offset, for quick conversions between physical and virtual
+# addresses.
+phys-virt-offset = 0                # uint
+# Offset of bus address and phys address. some boards, the bus address is
+# different from the physical address.
+phys-bus-offset = 0                             # uint
+# Kernel address space base (upper 2.75 GiB is reserved for the kernel; the
+# lower 1 GiB is user space).
+kernel-aspace-base = 0x4000_0000                # uint
+# Kernel address space size.
+kernel-aspace-size = 0xbfff_f000                # uint
+# Stack size on bootstrapping. (256K)
+boot-stack-size = 0x40000                       # uint
+
+#
+# Device specifications
+#
+[devices]
+# MMIO ranges with format (`base_paddr`, `size`).
+# The PCI ECAM window is limited to 128 buses (128 MiB) so that its shifted
+# virtual address still fits below the 4 GiB boundary.
+mmio-ranges = [
+    [0x0010_1000, 0x1000],          # RTC
+    [0x0c00_0000, 0x21_0000],       # PLIC
+    [0x1000_0000, 0x1000],          # UART
+    [0x1000_1000, 0x8000],          # VirtIO
+    [0x3000_0000, 0x0800_0000],     # PCI ECAM
+    [0x4000_0000, 0x4000_0000],     # PCI 32-bit MMIO (identity mapped)
+]                                   # [(uint, uint)]
+# VirtIO MMIO ranges with format (`base_paddr`, `size`).
+virtio-mmio-ranges = [
+    [0x1000_1000, 0x1000],
+    [0x1000_2000, 0x1000],
+    [0x1000_3000, 0x1000],
+    [0x1000_4000, 0x1000],
+    [0x1000_5000, 0x1000],
+    [0x1000_6000, 0x1000],
+    [0x1000_7000, 0x1000],
+    [0x1000_8000, 0x1000],
+] # [(uint, uint)]
+# Base physical address of the PCIe ECAM space.
+pci-ecam-base = 0x3000_0000 # uint
+# End PCI bus number (`bus-range` property in device tree).
+pci-bus-end = 0x7f # uint
+# PCI device memory ranges (`ranges` property in device tree).
+pci-ranges = [
+    [0x0300_0000, 0x1_0000],        # PIO space
+    [0x4000_0000, 0x4000_0000],     # 32-bit MMIO space
+]                                   # [(uint, uint)]
+
+# Timer interrupt frequency in Hz.
+timer-frequency = 10_000_000        # uint
+# Timer interrupt num.
+timer-irq = "0x8000_0005"           # uint
+# IPI interrupt num
+ipi-irq = "0x8000_0001"             # uint
+
+# RTC (goldfish) Address
+rtc-paddr = 0x10_1000               # uint
+
+# plic@c000000 {
+#     riscv,ndev = <0x5f>;
+#     reg = <0x00 0xc000000 0x00 0x600000>;
+#     interrupts-extended = <0x02 0x0b 0x02 0x09>;
+#     interrupt-controller;
+#     compatible = "sifive,plic-1.0.0\0riscv,plic0";
+# };
+plic-paddr = 0x0c00_0000            # uint
+
+# serial@10000000 {
+#     interrupts = <0x0a>;
+#     interrupt-parent = <0x03>;
+#     clock-frequency = "\08@";
+#     reg = <0x00 0x10000000 0x00 0x100>;
+#     compatible = "ns16550a";
+# };
+uart-paddr = 0x1000_0000            # uint
+uart-irq = 0x0a                     # uint

@@ -1,0 +1,1251 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 7d102c1..9d1bc1d 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -329,8 +329,6 @@ dependencies = [
+ [[package]]
+ name = "axcpu"
+ version = "0.3.0-preview.8"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "361edfc761188b19fb3d906b0b155942a6290068ee88d42f3b1f0ce31dcd099e"
+ dependencies = [
+  "aarch64-cpu 11.2.0",
+  "axbacktrace",
+@@ -444,8 +442,6 @@ dependencies = [
+ [[package]]
+ name = "axdriver_virtio"
+ version = "0.1.4-preview.3"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "da6c36cc900745f3bab9de0dd8d5a2d5ac720a253937b3c5f3ab81bbb9c9e139"
+ dependencies = [
+  "axdriver_base",
+  "axdriver_block",
+@@ -568,8 +564,6 @@ dependencies = [
+ [[package]]
+ name = "axfs-ng-vfs"
+ version = "0.1.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "75b3fc5c71051e9ae0b29700aa6eb676b7dadb91be3415d2b374cc8d2a2d37c6"
+ dependencies = [
+  "axerrno 0.2.2",
+  "axpoll",
+@@ -585,8 +579,6 @@ dependencies = [
+ [[package]]
+ name = "axfs_devfs"
+ version = "0.1.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "81b87ae981272ca8d5d8f106a4452c63f4b5ac36e17ee8f848ee1b250538b9f8"
+ dependencies = [
+  "axfs_vfs",
+  "log",
+@@ -618,8 +610,6 @@ dependencies = [
+ [[package]]
+ name = "axhal"
+ version = "0.3.0-preview.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "2b721414abb9554522acdc0495cef83eadfc7d47257fe3c979e655c982d79588"
+ dependencies = [
+  "axalloc",
+  "axconfig",
+@@ -628,6 +618,7 @@ dependencies = [
+  "axplat-aarch64-qemu-virt",
+  "axplat-dyn",
+  "axplat-loongarch64-qemu-virt",
++ "axplat-riscv32-qemu-virt",
+  "axplat-riscv64-qemu-virt",
+  "axplat-x86-pc",
+  "cfg-if",
+@@ -657,8 +648,6 @@ dependencies = [
+ [[package]]
+ name = "axio"
+ version = "0.3.0-pre.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "f6ce41624ae4e7ef942ebe3ac3aa3ce5d64340e8f23fb29bbd0007e9765544b4"
+ dependencies = [
+  "autocfg",
+  "axerrno 0.2.2",
+@@ -708,8 +697,6 @@ dependencies = [
+ [[package]]
+ name = "axnet"
+ version = "0.3.0-preview.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "b03ce184f77f748369b6fa315385e2093c159d1a08d6ce18beec9fad6d2c27f6"
+ dependencies = [
+  "axdriver",
+  "axerrno 0.2.2",
+@@ -727,8 +714,6 @@ dependencies = [
+ [[package]]
+ name = "axnet-ng"
+ version = "0.3.0-preview.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "a3a33a22c3b07301d1cf096021a1f048c0d48b02d5fc034c237fb9968dc06da2"
+ dependencies = [
+  "async-channel",
+  "async-trait",
+@@ -851,6 +836,23 @@ dependencies = [
+  "syn 2.0.117",
+ ]
+ 
++[[package]]
++name = "axplat-riscv32-qemu-virt"
++version = "0.3.1-pre.6"
++dependencies = [
++ "axconfig-macros",
++ "axcpu",
++ "axplat",
++ "kspin",
++ "lazyinit",
++ "log",
++ "riscv 0.16.0",
++ "riscv_goldfish",
++ "riscv_plic",
++ "sbi-rt",
++ "uart_16550",
++]
++
+ [[package]]
+ name = "axplat-riscv64-qemu-virt"
+ version = "0.3.1-pre.6"
+@@ -967,8 +969,6 @@ dependencies = [
+ [[package]]
+ name = "axsync"
+ version = "0.3.0-preview.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "4fb8e90184332ae787f483a256561c6c4eecc4b5b41e06d3850fbd524a8c6a98"
+ dependencies = [
+  "axtask",
+  "event-listener",
+@@ -979,8 +979,6 @@ dependencies = [
+ [[package]]
+ name = "axtask"
+ version = "0.3.0-preview.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "bc45120776afddf28b19bb7aba87e379c5779cf28a8f7884943a4821caeec774"
+ dependencies = [
+  "axconfig",
+  "axerrno 0.2.2",
+@@ -1916,8 +1914,6 @@ dependencies = [
+ [[package]]
+ name = "kernel-elf-parser"
+ version = "0.3.4"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "3f1495ab3ea0a7cee31d14901a858a732e282c139b3d17d3f935aebeeefcc34a"
+ dependencies = [
+  "xmas-elf",
+  "zero",
+@@ -2084,8 +2080,6 @@ dependencies = [
+ [[package]]
+ name = "lwext4_rust"
+ version = "0.2.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "b8518a02caf4803c6135450571d6af9bdb382880e5617adbd88c0e0eba237cbb"
+ dependencies = [
+  "bindgen",
+  "log",
+@@ -2263,8 +2257,6 @@ dependencies = [
+ [[package]]
+ name = "page_table_entry"
+ version = "0.6.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "8e9a63b9b86d32f64c3874a90936939281d045ef1751d0aca3d82d5e4e06b2ef"
+ dependencies = [
+  "aarch64-cpu 11.2.0",
+  "bitflags 2.11.0",
+@@ -2275,8 +2267,6 @@ dependencies = [
+ [[package]]
+ name = "page_table_multiarch"
+ version = "0.6.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "42c5b75d5d9bdbee44c827b0dd2766fa3d478a76b9c6735419228089d1b24536"
+ dependencies = [
+  "arrayvec",
+  "axerrno 0.1.2",
+@@ -3042,6 +3032,7 @@ dependencies = [
+  "ouroboros",
+  "page_table_multiarch",
+  "percpu",
++ "portable-atomic",
+  "rand",
+  "ringbuf",
+  "riscv 0.16.0",
+diff --git a/Cargo.toml b/Cargo.toml
+index cfcf9a3..4f3c88e 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -84,3 +84,19 @@ optional = true
+ [package.metadata.vendor-filter]
+ platforms = ["riscv64gc-unknown-none-elf", "loongarch64-unknown-none-softfloat"]
+ all-features = true
++
++[patch.crates-io]
++axcpu = { path = "patches/axcpu" }
++page_table_entry = { path = "patches/page_table_entry" }
++page_table_multiarch = { path = "patches/page_table_multiarch" }
++axio = { path = "patches/axio" }
++axfs_devfs = { path = "patches/axfs_devfs" }
++axfs-ng-vfs = { path = "patches/axfs-ng-vfs" }
++axdriver_virtio = { path = "patches/axdriver_virtio" }
++axhal = { path = "patches/axhal" }
++axtask = { path = "patches/axtask" }
++axsync = { path = "patches/axsync" }
++axnet = { path = "patches/axnet" }
++axnet-ng = { path = "patches/axnet-ng" }
++lwext4_rust = { path = "patches/lwext4_rust" }
++kernel-elf-parser = { path = "patches/kernel-elf-parser" }
+diff --git a/kernel/Cargo.toml b/kernel/Cargo.toml
+index 8064a3f..07e9329 100644
+--- a/kernel/Cargo.toml
++++ b/kernel/Cargo.toml
+@@ -15,6 +15,7 @@ memtrack = ["axfeat/dwarf", "axalloc/tracking", "dep:gimli"]
+ vsock = ["axfeat/vsock"]
+ 
+ [dependencies]
++portable-atomic = "1"
+ axfeat = { workspace = true, features = [
+     "fp-simd",
+     "irq",
+diff --git a/kernel/src/config/mod.rs b/kernel/src/config/mod.rs
+index 6a0d2eb..14c2274 100644
+--- a/kernel/src/config/mod.rs
++++ b/kernel/src/config/mod.rs
+@@ -5,6 +5,10 @@ cfg_if::cfg_if! {
+     #[rustfmt::skip]
+         mod riscv64;
+         pub use riscv64::*;
++    } else if #[cfg(target_arch = "riscv32")] {
++        #[rustfmt::skip]
++        mod riscv32;
++        pub use riscv32::*;
+     } else if #[cfg(target_arch = "loongarch64")] {
+         #[rustfmt::skip]
+         mod loongarch64;
+diff --git a/kernel/src/config/riscv32.rs b/kernel/src/config/riscv32.rs
+new file mode 100644
+index 0000000..55a4181
+--- /dev/null
++++ b/kernel/src/config/riscv32.rs
+@@ -0,0 +1,27 @@
++//! Architecture-specific configurations for RISC-V 32-bit (Sv32).
++
++/// The size of the kernel stack.
++pub const KERNEL_STACK_SIZE: usize = 0x1_0000;
++
++/// The base address of the user space.
++pub const USER_SPACE_BASE: usize = 0x1000;
++/// The size of the user space (0x1000 .. 0x4000_0000).
++pub const USER_SPACE_SIZE: usize = 0x3fff_f000;
++
++/// The highest address of the user stack.
++pub const USER_STACK_TOP: usize = 0x4000_0000;
++/// The size of the user stack.
++pub const USER_STACK_SIZE: usize = 0x8_0000;
++
++/// The lowest address of the user heap.
++pub const USER_HEAP_BASE: usize = 0x2000_0000;
++/// The size of the user heap.
++pub const USER_HEAP_SIZE: usize = 0x1_0000;
++/// The maximum size of the user heap (for brk expansion).
++pub const USER_HEAP_SIZE_MAX: usize = 0x1000_0000;
++
++/// The base address for user interpreter.
++pub const USER_INTERP_BASE: usize = 0x400_0000;
++
++/// The address of signal trampoline (placed at top of user heap).
++pub const SIGNAL_TRAMPOLINE: usize = 0x3000_1000;
+diff --git a/kernel/src/file/event.rs b/kernel/src/file/event.rs
+index b1bc773..b6bdff9 100644
+--- a/kernel/src/file/event.rs
++++ b/kernel/src/file/event.rs
+@@ -1,10 +1,11 @@
+ use alloc::{borrow::Cow, sync::Arc};
+ use core::{
+-    sync::atomic::{AtomicBool, AtomicU64, Ordering},
++    sync::atomic::{AtomicBool, Ordering},
+     task::Context,
+ };
+ 
+ use axerrno::AxError;
++use portable_atomic::AtomicU64;
+ use axpoll::{IoEvents, PollSet, Pollable};
+ use axtask::future::{block_on, poll_io};
+ 
+diff --git a/kernel/src/syscall/fs/ctl.rs b/kernel/src/syscall/fs/ctl.rs
+index 32179b9..a9b166a 100644
+--- a/kernel/src/syscall/fs/ctl.rs
++++ b/kernel/src/syscall/fs/ctl.rs
+@@ -444,13 +444,13 @@ pub fn sys_utimes(
+ pub fn sys_utimensat(
+     dirfd: i32,
+     path: *const c_char,
+-    times: *const [timespec; 2],
++    times: *const [__kernel_timespec; 2],
+     mut flags: u32,
+ ) -> AxResult<isize> {
+     if path.is_null() {
+         flags |= AT_EMPTY_PATH;
+     }
+-    fn utime_to_duration(time: &timespec) -> Option<AxResult<Duration>> {
++    fn utime_to_duration(time: &__kernel_timespec) -> Option<AxResult<Duration>> {
+         match time.tv_nsec {
+             val if val == UTIME_OMIT as _ => None,
+             val if val == UTIME_NOW as _ => Some(Ok(wall_time())),
+diff --git a/kernel/src/syscall/fs/io.rs b/kernel/src/syscall/fs/io.rs
+index 30b0ed1..1194261 100644
+--- a/kernel/src/syscall/fs/io.rs
++++ b/kernel/src/syscall/fs/io.rs
+@@ -9,7 +9,6 @@ use axfs::{FS_CONTEXT, FileFlags, OpenOptions};
+ use axio::{Seek, SeekFrom};
+ use axpoll::{IoEvents, Pollable};
+ use axtask::current;
+-use linux_raw_sys::general::__kernel_off_t;
+ use starry_vm::{VmMutPtr, VmPtr};
+ use syscalls::Sysno;
+ 
+@@ -72,7 +71,11 @@ pub fn sys_writev(fd: i32, iov: *const IoVec, iovcnt: usize) -> AxResult<isize>
+         .map(|n| n as _)
+ }
+ 
+-pub fn sys_lseek(fd: c_int, offset: __kernel_off_t, whence: c_int) -> AxResult<isize> {
++pub fn sys_lseek(fd: c_int, offset: i64, whence: c_int) -> AxResult<isize> {
++    do_lseek(fd, offset, whence).map(|off| off as isize)
++}
++
++fn do_lseek(fd: c_int, offset: i64, whence: c_int) -> AxResult<i64> {
+     debug!("sys_lseek <= {fd} {offset} {whence}");
+     let pos = match whence {
+         0 => SeekFrom::Start(offset as _),
+@@ -81,10 +84,26 @@ pub fn sys_lseek(fd: c_int, offset: __kernel_off_t, whence: c_int) -> AxResult<i
+         _ => return Err(AxError::InvalidInput),
+     };
+     let off = File::from_fd(fd)?.inner().seek(pos)?;
+-    Ok(off as _)
++    Ok(off as i64)
++}
++
++/// 32-bit `_llseek`: the 64-bit offset is split into two arguments and the
++/// result is written back through a user pointer.
++#[cfg(target_arch = "riscv32")]
++pub fn sys_llseek(
++    fd: c_int,
++    offset_high: u32,
++    offset_low: u32,
++    result: *mut u64,
++    whence: c_int,
++) -> AxResult<isize> {
++    let offset = (((offset_high as u64) << 32) | offset_low as u64) as i64;
++    let pos = do_lseek(fd, offset, whence)?;
++    result.vm_write(pos as u64)?;
++    Ok(0)
+ }
+ 
+-pub fn sys_truncate(path: UserConstPtr<c_char>, length: __kernel_off_t) -> AxResult<isize> {
++pub fn sys_truncate(path: UserConstPtr<c_char>, length: i64) -> AxResult<isize> {
+     let path = path.get_as_str()?;
+     debug!("sys_truncate <= {path:?} {length}");
+     if length < 0 {
+@@ -98,7 +117,7 @@ pub fn sys_truncate(path: UserConstPtr<c_char>, length: __kernel_off_t) -> AxRes
+     Ok(0)
+ }
+ 
+-pub fn sys_ftruncate(fd: c_int, length: __kernel_off_t) -> AxResult<isize> {
++pub fn sys_ftruncate(fd: c_int, length: i64) -> AxResult<isize> {
+     debug!("sys_ftruncate <= {fd} {length}");
+     let f = File::from_fd(fd)?;
+     f.inner().access(FileFlags::WRITE)?.set_len(length as _)?;
+@@ -108,8 +127,8 @@ pub fn sys_ftruncate(fd: c_int, length: __kernel_off_t) -> AxResult<isize> {
+ pub fn sys_fallocate(
+     fd: c_int,
+     mode: u32,
+-    offset: __kernel_off_t,
+-    len: __kernel_off_t,
++    offset: i64,
++    len: i64,
+ ) -> AxResult<isize> {
+     debug!("sys_fallocate <= fd: {fd}, mode: {mode}, offset: {offset}, len: {len}");
+     if mode != 0 {
+@@ -138,8 +157,8 @@ pub fn sys_fdatasync(fd: c_int) -> AxResult<isize> {
+ 
+ pub fn sys_fadvise64(
+     fd: c_int,
+-    offset: __kernel_off_t,
+-    len: __kernel_off_t,
++    offset: i64,
++    len: i64,
+     advice: u32,
+ ) -> AxResult<isize> {
+     debug!("sys_fadvise64 <= fd: {fd}, offset: {offset}, len: {len}, advice: {advice}");
+@@ -152,7 +171,7 @@ pub fn sys_fadvise64(
+     Ok(0)
+ }
+ 
+-pub fn sys_pread64(fd: c_int, buf: *mut u8, len: usize, offset: __kernel_off_t) -> AxResult<isize> {
++pub fn sys_pread64(fd: c_int, buf: *mut u8, len: usize, offset: i64) -> AxResult<isize> {
+     let f = File::from_fd(fd)?;
+     if offset < 0 {
+         return Err(AxError::InvalidInput);
+@@ -165,7 +184,7 @@ pub fn sys_pwrite64(
+     fd: c_int,
+     buf: *const u8,
+     len: usize,
+-    offset: __kernel_off_t,
++    offset: i64,
+ ) -> AxResult<isize> {
+     if len == 0 {
+         return Ok(0);
+@@ -179,7 +198,7 @@ pub fn sys_preadv(
+     fd: c_int,
+     iov: *const IoVec,
+     iovcnt: usize,
+-    offset: __kernel_off_t,
++    offset: i64,
+ ) -> AxResult<isize> {
+     sys_preadv2(fd, iov, iovcnt, offset, 0)
+ }
+@@ -188,7 +207,7 @@ pub fn sys_pwritev(
+     fd: c_int,
+     iov: *const IoVec,
+     iovcnt: usize,
+-    offset: __kernel_off_t,
++    offset: i64,
+ ) -> AxResult<isize> {
+     sys_pwritev2(fd, iov, iovcnt, offset, 0)
+ }
+@@ -197,7 +216,7 @@ pub fn sys_preadv2(
+     fd: c_int,
+     iov: *const IoVec,
+     iovcnt: usize,
+-    offset: __kernel_off_t,
++    offset: i64,
+     _flags: u32,
+ ) -> AxResult<isize> {
+     debug!("sys_preadv2 <= fd: {fd}, iovcnt: {iovcnt}, offset: {offset}, flags: {_flags}");
+@@ -211,7 +230,7 @@ pub fn sys_pwritev2(
+     fd: c_int,
+     iov: *const IoVec,
+     iovcnt: usize,
+-    offset: __kernel_off_t,
++    offset: i64,
+     _flags: u32,
+ ) -> AxResult<isize> {
+     debug!("sys_pwritev2 <= fd: {fd}, iovcnt: {iovcnt}, offset: {offset}, flags: {_flags}");
+diff --git a/kernel/src/syscall/fs/stat.rs b/kernel/src/syscall/fs/stat.rs
+index 6d77307..191b7f0 100644
+--- a/kernel/src/syscall/fs/stat.rs
++++ b/kernel/src/syscall/fs/stat.rs
+@@ -6,6 +6,8 @@ use axfs_ng_vfs::{Location, NodePermission};
+ use linux_raw_sys::general::{
+     __kernel_fsid_t, AT_EMPTY_PATH, R_OK, W_OK, X_OK, stat, statfs, statx,
+ };
++#[cfg(target_arch = "riscv32")]
++use linux_raw_sys::general::statfs64;
+ use starry_vm::{VmMutPtr, VmPtr};
+ 
+ use crate::{
+@@ -173,3 +175,49 @@ pub fn sys_fstatfs(fd: i32, buf: *mut statfs) -> AxResult<isize> {
+     buf.vm_write(statfs(File::from_fd(fd)?.inner().location())?)?;
+     Ok(0)
+ }
++
++/// 32-bit architectures have no `statfs`; they use `statfs64` with 64-bit
++/// block counters.
++#[cfg(target_arch = "riscv32")]
++fn statfs64_of(loc: &Location) -> AxResult<statfs64> {
++    let stat = loc.filesystem().stat()?;
++    // FIXME: Zeroable
++    let mut result: statfs64 = unsafe { core::mem::zeroed() };
++    result.f_type = stat.fs_type as _;
++    result.f_bsize = stat.block_size as _;
++    result.f_blocks = stat.blocks;
++    result.f_bfree = stat.blocks_free;
++    result.f_bavail = stat.blocks_available;
++    result.f_files = stat.file_count;
++    result.f_ffree = stat.free_file_count;
++    result.f_fsid = __kernel_fsid_t {
++        val: [0, loc.mountpoint().device() as _],
++    };
++    result.f_namelen = stat.name_length as _;
++    result.f_frsize = stat.fragment_size as _;
++    result.f_flags = stat.mount_flags as _;
++    Ok(result)
++}
++
++#[cfg(target_arch = "riscv32")]
++pub fn sys_statfs64(path: *const c_char, buf: *mut statfs64) -> AxResult<isize> {
++    let path = vm_load_string(path)?;
++    debug!("sys_statfs64 <= path: {path:?}");
++
++    buf.vm_write(statfs64_of(
++        &FS_CONTEXT
++            .lock()
++            .resolve(path)?
++            .mountpoint()
++            .root_location(),
++    )?)?;
++    Ok(0)
++}
++
++#[cfg(target_arch = "riscv32")]
++pub fn sys_fstatfs64(fd: i32, buf: *mut statfs64) -> AxResult<isize> {
++    debug!("sys_fstatfs64 <= fd: {fd}");
++
++    buf.vm_write(statfs64_of(File::from_fd(fd)?.inner().location())?)?;
++    Ok(0)
++}
+diff --git a/kernel/src/syscall/io_mpx/epoll.rs b/kernel/src/syscall/io_mpx/epoll.rs
+index 5243f0e..13524e2 100644
+--- a/kernel/src/syscall/io_mpx/epoll.rs
++++ b/kernel/src/syscall/io_mpx/epoll.rs
+@@ -5,7 +5,8 @@ use axpoll::IoEvents;
+ use axtask::future::{self, block_on, poll_io};
+ use bitflags::bitflags;
+ use linux_raw_sys::general::{
+-    EPOLL_CLOEXEC, EPOLL_CTL_ADD, EPOLL_CTL_DEL, EPOLL_CTL_MOD, epoll_event, timespec,
++    EPOLL_CLOEXEC, EPOLL_CTL_ADD, EPOLL_CTL_DEL, EPOLL_CTL_MOD, __kernel_timespec as timespec,
++    epoll_event,
+ };
+ use starry_signal::SignalSet;
+ 
+diff --git a/kernel/src/syscall/io_mpx/poll.rs b/kernel/src/syscall/io_mpx/poll.rs
+index 58f0d7f..57e78a4 100644
+--- a/kernel/src/syscall/io_mpx/poll.rs
++++ b/kernel/src/syscall/io_mpx/poll.rs
+@@ -4,7 +4,7 @@ use axerrno::{AxError, AxResult};
+ use axhal::time::TimeValue;
+ use axpoll::IoEvents;
+ use axtask::future::{self, block_on, poll_io};
+-use linux_raw_sys::general::{POLLNVAL, pollfd, timespec};
++use linux_raw_sys::general::{POLLNVAL, __kernel_timespec as timespec, pollfd};
+ use starry_signal::SignalSet;
+ 
+ use super::FdPollSet;
+diff --git a/kernel/src/syscall/io_mpx/select.rs b/kernel/src/syscall/io_mpx/select.rs
+index e05b592..a483ddd 100644
+--- a/kernel/src/syscall/io_mpx/select.rs
++++ b/kernel/src/syscall/io_mpx/select.rs
+@@ -178,7 +178,7 @@ pub fn sys_pselect6(
+     readfds: UserPtr<__kernel_fd_set>,
+     writefds: UserPtr<__kernel_fd_set>,
+     exceptfds: UserPtr<__kernel_fd_set>,
+-    timeout: UserConstPtr<timespec>,
++    timeout: UserConstPtr<__kernel_timespec>,
+     sigmask: UserConstPtr<SignalSetWithSize>,
+ ) -> AxResult<isize> {
+     do_select(
+diff --git a/kernel/src/syscall/ipc/msg.rs b/kernel/src/syscall/ipc/msg.rs
+index 9aed4b6..1230fdb 100644
+--- a/kernel/src/syscall/ipc/msg.rs
++++ b/kernel/src/syscall/ipc/msg.rs
+@@ -740,11 +740,11 @@ pub fn sys_msgctl(msqid: i32, cmd: i32, buf: usize) -> AxResult<isize> {
+             msg_stime: 0,
+             msg_rtime: 0,
+             msg_ctime: 0,
+-            msg_cbytes: msg_manager.total_bytes() as u64,
++            msg_cbytes: msg_manager.total_bytes() as __kernel_size_t,
+             // Use msg_qnum to return the number of allocated queues
+-            msg_qnum: msg_manager.queue_count() as u64,
++            msg_qnum: msg_manager.queue_count() as __kernel_size_t,
+             // Use msg_qbytes to return system limits or usage
+-            msg_qbytes: MSGMNB as u64,
++            msg_qbytes: MSGMNB as __kernel_size_t,
+             msg_lspid: Pid::from(0u32) as _,
+             msg_lrpid: Pid::from(0u32) as _,
+         };
+diff --git a/kernel/src/syscall/mm/mmap.rs b/kernel/src/syscall/mm/mmap.rs
+index 3cd7b2f..5b5260b 100644
+--- a/kernel/src/syscall/mm/mmap.rs
++++ b/kernel/src/syscall/mm/mmap.rs
+@@ -93,8 +93,12 @@ pub fn sys_mmap(
+     prot: u32,
+     flags: u32,
+     fd: i32,
+-    offset: isize,
++    offset: i64,
+ ) -> AxResult<isize> {
++    debug!(
++        "sys_mmap <= addr: {addr:#x?}, length: {length:#x?}, prot: {prot:#x?}, flags: {flags:#x?}, \
++         fd: {fd:?}, offset: {offset:?}"
++    );
+     if length == 0 {
+         return Err(AxError::InvalidInput);
+     }
+diff --git a/kernel/src/syscall/mod.rs b/kernel/src/syscall/mod.rs
+index d63c2b2..ccc1cad 100644
+--- a/kernel/src/syscall/mod.rs
++++ b/kernel/src/syscall/mod.rs
+@@ -19,6 +19,12 @@ pub use self::{
+     time::*,
+ };
+ 
++/// Joins a 64-bit argument split into two 32-bit registers (lo first).
++#[cfg(target_arch = "riscv32")]
++fn join_i64(lo: usize, hi: usize) -> i64 {
++    (((hi as u64) << 32) | (lo as u64)) as i64
++}
++
+ pub fn handle_syscall(uctx: &mut UserContext) {
+     let Some(sysno) = Sysno::new(uctx.sysno()) else {
+         warn!("Invalid syscall number: {}", uctx.sysno());
+@@ -58,7 +64,7 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+         Sysno::symlinkat => sys_symlinkat(uctx.arg0() as _, uctx.arg1() as _, uctx.arg2() as _),
+         #[cfg(target_arch = "x86_64")]
+         Sysno::rename => sys_rename(uctx.arg0() as _, uctx.arg1() as _),
+-        #[cfg(not(target_arch = "riscv64"))]
++        #[cfg(not(any(target_arch = "riscv64", target_arch = "riscv32")))]
+         Sysno::renameat => sys_renameat(
+             uctx.arg0() as _,
+             uctx.arg1() as _,
+@@ -109,12 +115,20 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+         Sysno::utime => sys_utime(uctx.arg0() as _, uctx.arg1() as _),
+         #[cfg(target_arch = "x86_64")]
+         Sysno::utimes => sys_utimes(uctx.arg0() as _, uctx.arg1() as _),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::utimensat => sys_utimensat(
+             uctx.arg0() as _,
+             uctx.arg1() as _,
+             uctx.arg2() as _,
+             uctx.arg3() as _,
+         ),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::utimensat_time64 => sys_utimensat(
++            uctx.arg0() as _,
++            uctx.arg1() as _,
++            uctx.arg2() as _,
++            uctx.arg3() as _,
++        ),
+ 
+         // fd ops
+         #[cfg(target_arch = "x86_64")]
+@@ -131,7 +145,10 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+         #[cfg(target_arch = "x86_64")]
+         Sysno::dup2 => sys_dup2(uctx.arg0() as _, uctx.arg1() as _),
+         Sysno::dup3 => sys_dup3(uctx.arg0() as _, uctx.arg1() as _, uctx.arg2() as _),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::fcntl => sys_fcntl(uctx.arg0() as _, uctx.arg1() as _, uctx.arg2() as _),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::fcntl64 => sys_fcntl(uctx.arg0() as _, uctx.arg1() as _, uctx.arg2() as _),
+         Sysno::flock => sys_flock(uctx.arg0() as _, uctx.arg1() as _),
+ 
+         // io
+@@ -139,47 +156,112 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+         Sysno::readv => sys_readv(uctx.arg0() as _, uctx.arg1() as _, uctx.arg2() as _),
+         Sysno::write => sys_write(uctx.arg0() as _, uctx.arg1() as _, uctx.arg2() as _),
+         Sysno::writev => sys_writev(uctx.arg0() as _, uctx.arg1() as _, uctx.arg2() as _),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::lseek => sys_lseek(uctx.arg0() as _, uctx.arg1() as _, uctx.arg2() as _),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::llseek => sys_llseek(
++            uctx.arg0() as _,
++            uctx.arg1() as _,
++            uctx.arg2() as _,
++            uctx.arg3() as _,
++            uctx.arg4() as _,
++        ),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::truncate => sys_truncate(uctx.arg0().into(), uctx.arg1() as _),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::truncate64 => {
++            sys_truncate(uctx.arg0().into(), join_i64(uctx.arg1(), uctx.arg2()))
++        }
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::ftruncate => sys_ftruncate(uctx.arg0() as _, uctx.arg1() as _),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::ftruncate64 => sys_ftruncate(uctx.arg0() as _, join_i64(uctx.arg1(), uctx.arg2())),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::fallocate => sys_fallocate(
+             uctx.arg0() as _,
+             uctx.arg1() as _,
+             uctx.arg2() as _,
+             uctx.arg3() as _,
+         ),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::fallocate => sys_fallocate(
++            uctx.arg0() as _,
++            uctx.arg1() as _,
++            join_i64(uctx.arg2(), uctx.arg3()),
++            join_i64(uctx.arg4(), uctx.arg5()),
++        ),
+         Sysno::fsync => sys_fsync(uctx.arg0() as _),
+         Sysno::fdatasync => sys_fdatasync(uctx.arg0() as _),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::fadvise64 => sys_fadvise64(
+             uctx.arg0() as _,
+             uctx.arg1() as _,
+             uctx.arg2() as _,
+             uctx.arg3() as _,
+         ),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::fadvise64_64 => sys_fadvise64(
++            uctx.arg0() as _,
++            join_i64(uctx.arg1(), uctx.arg2()),
++            join_i64(uctx.arg3(), uctx.arg4()),
++            uctx.arg5() as _,
++        ),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::pread64 => sys_pread64(
+             uctx.arg0() as _,
+             uctx.arg1() as _,
+             uctx.arg2() as _,
+             uctx.arg3() as _,
+         ),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::pread64 => sys_pread64(
++            uctx.arg0() as _,
++            uctx.arg1() as _,
++            uctx.arg2() as _,
++            join_i64(uctx.arg3(), uctx.arg4()),
++        ),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::pwrite64 => sys_pwrite64(
+             uctx.arg0() as _,
+             uctx.arg1() as _,
+             uctx.arg2() as _,
+             uctx.arg3() as _,
+         ),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::pwrite64 => sys_pwrite64(
++            uctx.arg0() as _,
++            uctx.arg1() as _,
++            uctx.arg2() as _,
++            join_i64(uctx.arg3(), uctx.arg4()),
++        ),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::preadv => sys_preadv(
+             uctx.arg0() as _,
+             uctx.arg1() as _,
+             uctx.arg2() as _,
+             uctx.arg3() as _,
+         ),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::preadv => sys_preadv(
++            uctx.arg0() as _,
++            uctx.arg1() as _,
++            uctx.arg2() as _,
++            join_i64(uctx.arg3(), uctx.arg4()),
++        ),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::pwritev => sys_pwritev(
+             uctx.arg0() as _,
+             uctx.arg1() as _,
+             uctx.arg2() as _,
+             uctx.arg3() as _,
+         ),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::pwritev => sys_pwritev(
++            uctx.arg0() as _,
++            uctx.arg1() as _,
++            uctx.arg2() as _,
++            join_i64(uctx.arg3(), uctx.arg4()),
++        ),
+         Sysno::preadv2 => sys_preadv2(
+             uctx.arg0() as _,
+             uctx.arg1() as _,
+@@ -194,12 +276,20 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+             uctx.arg3() as _,
+             uctx.arg4() as _,
+         ),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::sendfile => sys_sendfile(
+             uctx.arg0() as _,
+             uctx.arg1() as _,
+             uctx.arg2() as _,
+             uctx.arg3() as _,
+         ),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::sendfile64 => sys_sendfile(
++            uctx.arg0() as _,
++            uctx.arg1() as _,
++            uctx.arg2() as _,
++            uctx.arg3() as _,
++        ),
+         Sysno::copy_file_range => sys_copy_file_range(
+             uctx.arg0() as _,
+             uctx.arg1() as _,
+@@ -220,6 +310,7 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+         // io mpx
+         #[cfg(target_arch = "x86_64")]
+         Sysno::poll => sys_poll(uctx.arg0().into(), uctx.arg1() as _, uctx.arg2() as _),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::ppoll => sys_ppoll(
+             uctx.arg0().into(),
+             uctx.arg1() as _,
+@@ -227,6 +318,14 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+             uctx.arg3().into(),
+             uctx.arg4() as _,
+         ),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::ppoll_time64 => sys_ppoll(
++            uctx.arg0().into(),
++            uctx.arg1() as _,
++            uctx.arg2().into(),
++            uctx.arg3().into(),
++            uctx.arg4() as _,
++        ),
+         #[cfg(target_arch = "x86_64")]
+         Sysno::select => sys_select(
+             uctx.arg0() as _,
+@@ -235,6 +334,7 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+             uctx.arg3().into(),
+             uctx.arg4().into(),
+         ),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::pselect6 => sys_pselect6(
+             uctx.arg0() as _,
+             uctx.arg1().into(),
+@@ -243,6 +343,15 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+             uctx.arg4().into(),
+             uctx.arg5().into(),
+         ),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::pselect6_time64 => sys_pselect6(
++            uctx.arg0() as _,
++            uctx.arg1().into(),
++            uctx.arg2().into(),
++            uctx.arg3().into(),
++            uctx.arg4().into(),
++            uctx.arg5().into(),
++        ),
+         Sysno::epoll_create1 => sys_epoll_create1(uctx.arg0() as _),
+         Sysno::epoll_ctl => sys_epoll_ctl(
+             uctx.arg0() as _,
+@@ -301,6 +410,7 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+         // fs stat
+         #[cfg(target_arch = "x86_64")]
+         Sysno::stat => sys_stat(uctx.arg0() as _, uctx.arg1() as _),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::fstat => sys_fstat(uctx.arg0() as _, uctx.arg1() as _),
+         #[cfg(target_arch = "x86_64")]
+         Sysno::lstat => sys_lstat(uctx.arg0() as _, uctx.arg1() as _),
+@@ -311,7 +421,11 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+             uctx.arg2() as _,
+             uctx.arg3() as _,
+         ),
+-        #[cfg(not(any(target_arch = "x86_64", target_arch = "riscv64")))]
++        #[cfg(not(any(
++            target_arch = "x86_64",
++            target_arch = "riscv64",
++            target_arch = "riscv32"
++        )))]
+         Sysno::fstatat => sys_fstatat(
+             uctx.arg0() as _,
+             uctx.arg1() as _,
+@@ -333,11 +447,18 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+             uctx.arg2() as _,
+             uctx.arg3() as _,
+         ),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::statfs => sys_statfs(uctx.arg0() as _, uctx.arg1() as _),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::fstatfs => sys_fstatfs(uctx.arg0() as _, uctx.arg1() as _),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::statfs64 => sys_statfs64(uctx.arg0() as _, uctx.arg1() as _),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::fstatfs64 => sys_fstatfs64(uctx.arg0() as _, uctx.arg1() as _),
+ 
+         // mm
+         Sysno::brk => sys_brk(uctx.arg0() as _),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::mmap => sys_mmap(
+             uctx.arg0(),
+             uctx.arg1() as _,
+@@ -346,6 +467,15 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+             uctx.arg4() as _,
+             uctx.arg5() as _,
+         ),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::mmap2 => sys_mmap(
++            uctx.arg0(),
++            uctx.arg1() as _,
++            uctx.arg2() as _,
++            uctx.arg3() as _,
++            uctx.arg4() as _,
++            ((uctx.arg5() as u64) << 12) as i64,
++        ),
+         Sysno::munmap => sys_munmap(uctx.arg0(), uctx.arg1() as _),
+         Sysno::mprotect => sys_mprotect(uctx.arg0(), uctx.arg1() as _, uctx.arg2() as _),
+         Sysno::mincore => sys_mincore(uctx.arg0() as _, uctx.arg1() as _, uctx.arg2() as _),
+@@ -368,13 +498,22 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+ 
+         // task sched
+         Sysno::sched_yield => sys_sched_yield(),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::nanosleep => sys_nanosleep(uctx.arg0() as _, uctx.arg1() as _),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::clock_nanosleep => sys_clock_nanosleep(
+             uctx.arg0() as _,
+             uctx.arg1() as _,
+             uctx.arg2() as _,
+             uctx.arg3() as _,
+         ),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::clock_nanosleep_time64 => sys_clock_nanosleep(
++            uctx.arg0() as _,
++            uctx.arg1() as _,
++            uctx.arg2() as _,
++            uctx.arg3() as _,
++        ),
+         Sysno::sched_getaffinity => {
+             sys_sched_getaffinity(uctx.arg0() as _, uctx.arg1() as _, uctx.arg2() as _)
+         }
+@@ -438,7 +577,15 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+         Sysno::fork => sys_fork(uctx),
+         Sysno::exit => sys_exit(uctx.arg0() as _),
+         Sysno::exit_group => sys_exit_group(uctx.arg0() as _),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::wait4 => sys_waitpid(uctx.arg0() as _, uctx.arg1() as _, uctx.arg2() as _),
++        Sysno::waitid => sys_waitid(
++            uctx.arg0() as _,
++            uctx.arg1() as _,
++            uctx.arg2() as _,
++            uctx.arg3() as _,
++            uctx.arg4() as _,
++        ),
+         Sysno::getsid => sys_getsid(uctx.arg0() as _),
+         Sysno::setsid => sys_setsid(),
+         Sysno::getpgid => sys_getpgid(uctx.arg0() as _),
+@@ -459,6 +606,7 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+         ),
+         Sysno::rt_sigpending => sys_rt_sigpending(uctx.arg0() as _, uctx.arg1() as _),
+         Sysno::rt_sigreturn => sys_rt_sigreturn(uctx),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::rt_sigtimedwait => sys_rt_sigtimedwait(
+             uctx,
+             uctx.arg0() as _,
+@@ -466,6 +614,14 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+             uctx.arg2() as _,
+             uctx.arg3() as _,
+         ),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::rt_sigtimedwait_time64 => sys_rt_sigtimedwait(
++            uctx,
++            uctx.arg0() as _,
++            uctx.arg1() as _,
++            uctx.arg2() as _,
++            uctx.arg3() as _,
++        ),
+         Sysno::rt_sigsuspend => sys_rt_sigsuspend(uctx, uctx.arg0() as _, uctx.arg1() as _),
+         Sysno::kill => sys_kill(uctx.arg0() as _, uctx.arg1() as _),
+         Sysno::tkill => sys_tkill(uctx.arg0() as _, uctx.arg1() as _),
+@@ -484,6 +640,7 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+             uctx.arg4() as _,
+         ),
+         Sysno::sigaltstack => sys_sigaltstack(uctx.arg0() as _, uctx.arg1() as _),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::futex => sys_futex(
+             uctx.arg0() as _,
+             uctx.arg1() as _,
+@@ -492,6 +649,15 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+             uctx.arg4() as _,
+             uctx.arg5() as _,
+         ),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::futex_time64 => sys_futex(
++            uctx.arg0() as _,
++            uctx.arg1() as _,
++            uctx.arg2() as _,
++            uctx.arg3() as _,
++            uctx.arg4() as _,
++            uctx.arg5() as _,
++        ),
+         Sysno::get_robust_list => {
+             sys_get_robust_list(uctx.arg0() as _, uctx.arg1() as _, uctx.arg2() as _)
+         }
+@@ -518,10 +684,17 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+         Sysno::membarrier => sys_membarrier(uctx.arg0() as _, uctx.arg1() as _, uctx.arg2() as _),
+ 
+         // time
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::gettimeofday => sys_gettimeofday(uctx.arg0() as _),
+         Sysno::times => sys_times(uctx.arg0() as _),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::clock_gettime => sys_clock_gettime(uctx.arg0() as _, uctx.arg1() as _),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::clock_gettime64 => sys_clock_gettime(uctx.arg0() as _, uctx.arg1() as _),
++        #[cfg(not(target_arch = "riscv32"))]
+         Sysno::clock_getres => sys_clock_getres(uctx.arg0() as _, uctx.arg1() as _),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::clock_getres_time64 => sys_clock_getres(uctx.arg0() as _, uctx.arg1() as _),
+         Sysno::getitimer => sys_getitimer(uctx.arg0() as _, uctx.arg1() as _),
+         Sysno::setitimer => sys_setitimer(uctx.arg0() as _, uctx.arg1() as _, uctx.arg2() as _),
+ 
+@@ -627,7 +800,11 @@ pub fn handle_syscall(uctx: &mut UserContext) {
+         | Sysno::open_tree
+         | Sysno::memfd_secret => sys_dummy_fd(sysno),
+ 
+-        Sysno::timer_create | Sysno::timer_gettime | Sysno::timer_settime => Ok(0),
++        Sysno::timer_create => Ok(0),
++        #[cfg(not(target_arch = "riscv32"))]
++        Sysno::timer_gettime | Sysno::timer_settime => Ok(0),
++        #[cfg(target_arch = "riscv32")]
++        Sysno::timer_gettime64 | Sysno::timer_settime64 => Ok(0),
+ 
+         _ => {
+             warn!("Unimplemented syscall: {sysno}");
+diff --git a/kernel/src/syscall/signal.rs b/kernel/src/syscall/signal.rs
+index bccdbb7..7e2aaaf 100644
+--- a/kernel/src/syscall/signal.rs
++++ b/kernel/src/syscall/signal.rs
+@@ -7,8 +7,8 @@ use axtask::{
+     future::{self, block_on},
+ };
+ use linux_raw_sys::general::{
+-    MINSIGSTKSZ, SI_TKILL, SI_USER, SIG_BLOCK, SIG_SETMASK, SIG_UNBLOCK, kernel_sigaction, siginfo,
+-    timespec,
++    MINSIGSTKSZ, SI_TKILL, SI_USER, SIG_BLOCK, SIG_SETMASK, SIG_UNBLOCK, __kernel_timespec as timespec,
++    kernel_sigaction, siginfo,
+ };
+ use starry_process::Pid;
+ use starry_signal::{SignalInfo, SignalSet, SignalStack, Signo};
+diff --git a/kernel/src/syscall/sync/futex.rs b/kernel/src/syscall/sync/futex.rs
+index 129abbc..103536f 100644
+--- a/kernel/src/syscall/sync/futex.rs
++++ b/kernel/src/syscall/sync/futex.rs
+@@ -4,7 +4,7 @@ use axerrno::{AxError, AxResult, LinuxError};
+ use axtask::current;
+ use linux_raw_sys::general::{
+     FUTEX_CMD_MASK, FUTEX_CMP_REQUEUE, FUTEX_REQUEUE, FUTEX_WAIT, FUTEX_WAIT_BITSET, FUTEX_WAKE,
+-    FUTEX_WAKE_BITSET, robust_list_head, timespec,
++    FUTEX_WAKE_BITSET, __kernel_timespec as timespec, robust_list_head,
+ };
+ use starry_vm::{VmMutPtr, VmPtr};
+ 
+diff --git a/kernel/src/syscall/task/schedule.rs b/kernel/src/syscall/task/schedule.rs
+index 6ccf647..8f975b4 100644
+--- a/kernel/src/syscall/task/schedule.rs
++++ b/kernel/src/syscall/task/schedule.rs
+@@ -6,7 +6,7 @@ use axtask::{
+ };
+ use linux_raw_sys::general::{
+     __kernel_clockid_t, CLOCK_MONOTONIC, CLOCK_REALTIME, PRIO_PGRP, PRIO_PROCESS, PRIO_USER,
+-    SCHED_RR, TIMER_ABSTIME, timespec,
++    SCHED_RR, TIMER_ABSTIME, __kernel_timespec as timespec,
+ };
+ use starry_vm::{VmMutPtr, VmPtr, vm_load, vm_write_slice};
+ 
+diff --git a/kernel/src/syscall/task/wait.rs b/kernel/src/syscall/task/wait.rs
+index bf7fa8d..7bd6be4 100644
+--- a/kernel/src/syscall/task/wait.rs
++++ b/kernel/src/syscall/task/wait.rs
+@@ -1,4 +1,4 @@
+-use alloc::vec::Vec;
++use alloc::{sync::Arc, vec::Vec};
+ use core::{future::poll_fn, task::Poll};
+ 
+ use axerrno::{AxError, AxResult, LinuxError};
+@@ -8,7 +8,8 @@ use axtask::{
+ };
+ use bitflags::bitflags;
+ use linux_raw_sys::general::{
+-    __WALL, __WCLONE, __WNOTHREAD, WCONTINUED, WEXITED, WNOHANG, WNOWAIT, WUNTRACED,
++    __WALL, __WCLONE, __WNOTHREAD, CLD_DUMPED, CLD_EXITED, CLD_KILLED, SIGCHLD, WCONTINUED, WEXITED,
++    WNOHANG, WNOWAIT, WUNTRACED, rusage, siginfo,
+ };
+ use starry_process::{Pid, Process};
+ use starry_vm::{VmMutPtr, VmPtr};
+@@ -60,24 +61,13 @@ impl WaitPid {
+     }
+ }
+ 
+-pub fn sys_waitpid(pid: i32, exit_code: *mut i32, options: u32) -> AxResult<isize> {
+-    let options = WaitOptions::from_bits_truncate(options);
+-    info!("sys_waitpid <= pid: {pid:?}, options: {options:?}");
+-
++/// Blocks until a matching zombie child is found, or returns `None` if
++/// `WNOHANG` was requested and no child has exited yet.
++fn wait_child(pid: WaitPid, options: &WaitOptions) -> AxResult<Option<Arc<Process>>> {
+     let curr = current();
+     let proc_data = &curr.as_thread().proc_data;
+     let proc = &proc_data.proc;
+ 
+-    let pid = if pid == -1 {
+-        WaitPid::Any
+-    } else if pid == 0 {
+-        WaitPid::Pgid(proc.group().pgid())
+-    } else if pid > 0 {
+-        WaitPid::Pid(pid as _)
+-    } else {
+-        WaitPid::Pgid(-pid as _)
+-    };
+-
+     // FIXME: add back support for WALL & WCLONE, since ProcessData may drop before
+     // Process now.
+     let children = proc
+@@ -89,29 +79,98 @@ pub fn sys_waitpid(pid: i32, exit_code: *mut i32, options: u32) -> AxResult<isiz
+         return Err(AxError::from(LinuxError::ECHILD));
+     }
+ 
+-    let check_children = || {
++    block_on(interruptible(poll_fn(|cx| {
+         if let Some(child) = children.iter().find(|child| child.is_zombie()) {
+-            if !options.contains(WaitOptions::WNOWAIT) {
+-                child.free();
+-            }
+-            if let Some(exit_code) = exit_code.nullable() {
+-                exit_code.vm_write(child.exit_code())?;
+-            }
+-            Ok(Some(child.pid() as _))
++            Poll::Ready(Ok(Some(child.clone())))
+         } else if options.contains(WaitOptions::WNOHANG) {
+-            Ok(Some(0))
++            Poll::Ready(Ok(None))
+         } else {
+-            Ok(None)
++            proc_data.child_exit_event.register(cx.waker());
++            Poll::Pending
+         }
++    })))?
++}
++
++pub fn sys_waitpid(pid: i32, exit_code: *mut i32, options: u32) -> AxResult<isize> {
++    let options = WaitOptions::from_bits_truncate(options);
++    info!("sys_waitpid <= pid: {pid:?}, options: {options:?}");
++
++    let pid = if pid == -1 {
++        WaitPid::Any
++    } else if pid == 0 {
++        WaitPid::Pgid(current().as_thread().proc_data.proc.group().pgid())
++    } else if pid > 0 {
++        WaitPid::Pid(pid as _)
++    } else {
++        WaitPid::Pgid(-pid as _)
+     };
+ 
+-    block_on(interruptible(poll_fn(|cx| {
+-        match check_children().transpose() {
+-            Some(res) => Poll::Ready(res),
+-            None => {
+-                proc_data.child_exit_event.register(cx.waker());
+-                Poll::Pending
+-            }
++    let Some(child) = wait_child(pid, &options)? else {
++        return Ok(0);
++    };
++    let exit_code_value = child.exit_code();
++    let child_pid = child.pid();
++    if !options.contains(WaitOptions::WNOWAIT) {
++        child.free();
++    }
++    if let Some(exit_code) = exit_code.nullable() {
++        exit_code.vm_write(exit_code_value)?;
++    }
++    Ok(child_pid as _)
++}
++
++/// `waitid` is the only wait primitive available on 32-bit architectures
++/// without the legacy `wait4`.
++pub fn sys_waitid(
++    idtype: u32,
++    id: i32,
++    infop: *mut siginfo,
++    options: u32,
++    _rusage: *mut rusage,
++) -> AxResult<isize> {
++    let options = WaitOptions::from_bits_truncate(options);
++    info!("sys_waitid <= idtype: {idtype}, id: {id}, options: {options:?}");
++
++    let pid = match idtype {
++        0 => WaitPid::Any,          // P_ALL
++        1 => WaitPid::Pid(id as _), // P_PID
++        2 => WaitPid::Pgid(id as _), // P_PGID
++        _ => return Err(AxError::InvalidInput),
++    };
++
++    let Some(child) = wait_child(pid, &options)? else {
++        return Ok(0);
++    };
++    let status = child.exit_code();
++    let child_pid = child.pid();
++    if !options.contains(WaitOptions::WNOWAIT) {
++        child.free();
++    }
++
++    if let Some(infop) = infop.nullable() {
++        let signal = status & 0x7f;
++        let (si_code, si_status) = if signal == 0 {
++            (CLD_EXITED, (status >> 8) & 0xff)
++        } else if status & 0x80 != 0 {
++            (CLD_DUMPED, signal)
++        } else {
++            (CLD_KILLED, signal)
++        };
++
++        // FIXME: Zeroable
++        let mut info: siginfo = unsafe { core::mem::zeroed() };
++        info.__bindgen_anon_1.__bindgen_anon_1.si_signo = SIGCHLD as _;
++        info.__bindgen_anon_1.__bindgen_anon_1.si_code = si_code as _;
++        unsafe {
++            let sigchld = &mut info.__bindgen_anon_1.__bindgen_anon_1._sifields._sigchld;
++            sigchld._pid = child_pid as _;
++            sigchld._uid = 0;
++            sigchld._status = si_status;
++            sigchld._utime = 0;
++            sigchld._stime = 0;
+         }
+-    })))?
++        infop.vm_write(info)?;
++    }
++
++    Ok(0)
+ }
+diff --git a/kernel/src/syscall/time.rs b/kernel/src/syscall/time.rs
+index 289ab81..2b8ed3b 100644
+--- a/kernel/src/syscall/time.rs
++++ b/kernel/src/syscall/time.rs
+@@ -4,7 +4,7 @@ use axtask::current;
+ use linux_raw_sys::general::{
+     __kernel_clockid_t, CLOCK_BOOTTIME, CLOCK_MONOTONIC, CLOCK_MONOTONIC_COARSE,
+     CLOCK_MONOTONIC_RAW, CLOCK_PROCESS_CPUTIME_ID, CLOCK_REALTIME, CLOCK_REALTIME_COARSE,
+-    CLOCK_THREAD_CPUTIME_ID, itimerval, timespec, timeval,
++    CLOCK_THREAD_CPUTIME_ID, __kernel_timespec as timespec, itimerval, timeval,
+ };
+ use starry_vm::{VmMutPtr, VmPtr};
+ 
+diff --git a/kernel/src/task/ops.rs b/kernel/src/task/ops.rs
+index 2fd4709..415a071 100644
+--- a/kernel/src/task/ops.rs
++++ b/kernel/src/task/ops.rs
+@@ -183,7 +183,7 @@ pub fn exit_robust_list(head: *const RobustListHead) -> AxResult<()> {
+     while !core::ptr::eq(entry, end_ptr) {
+         let next_entry = entry.vm_read()?.next;
+         if entry != pending {
+-            handle_futex_death(entry, offset)?;
++            handle_futex_death(entry, offset.into())?;
+         }
+         entry = next_entry;
+ 
+diff --git a/make/Makefile b/make/Makefile
+index 8290a6d..e1aa5dd 100644
+--- a/make/Makefile
++++ b/make/Makefile
+@@ -114,10 +114,12 @@ else ifeq ($(ARCH), aarch64)
+   TARGET := aarch64-unknown-none-softfloat
+ else ifeq ($(ARCH), riscv64)
+   TARGET := riscv64gc-unknown-none-elf
++else ifeq ($(ARCH), riscv32)
++  TARGET := riscv32imac-unknown-none-elf
+ else ifeq ($(ARCH), loongarch64)
+   TARGET := loongarch64-unknown-none-softfloat
+ else
+-  $(error "ARCH" must be one of "x86_64", "riscv64", "aarch64" or "loongarch64")
++  $(error "ARCH" must be one of "x86_64", "riscv32", "riscv64", "aarch64" or "loongarch64")
+ endif
+ 
+ export AX_ARCH=$(ARCH)
+diff --git a/make/platform.mk b/make/platform.mk
+index 265c2f1..c258578 100644
+--- a/make/platform.mk
++++ b/make/platform.mk
+@@ -27,10 +27,13 @@ ifeq ($(MYPLAT),)
+     PLAT_PACKAGE := axplat-aarch64-qemu-virt
+   else ifeq ($(ARCH), riscv64)
+     PLAT_PACKAGE := axplat-riscv64-qemu-virt
++  else ifeq ($(ARCH), riscv32)
++    PLAT_PACKAGE := axplat-riscv32-qemu-virt
++    PLAT_CONFIG ?= $(CURDIR)/patches/axplat-riscv32-qemu-virt/axconfig.toml
+   else ifeq ($(ARCH), loongarch64)
+     PLAT_PACKAGE := axplat-loongarch64-qemu-virt
+   else
+-    $(error "ARCH" must be one of "x86_64", "riscv64", "aarch64" or "loongarch64")
++    $(error "ARCH" must be one of "x86_64", "riscv32", "riscv64", "aarch64" or "loongarch64")
+   endif
+   PLAT_CONFIG := $(strip $(call resolve_config))
+   # We don't need to check whether `PLAT_CONFIG` is valid here, as the `PLAT_PACKAGE`

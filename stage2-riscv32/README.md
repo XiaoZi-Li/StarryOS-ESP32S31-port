@@ -1,7 +1,7 @@
 # 阶段二：StarryOS 移植到 riscv32
 
 > 目标：先在 QEMU riscv32 上把 StarryOS 跑进 shell，再上 ESP32-S31。
-> 状态（2026-12-09）：**riscv64 基线已跑通**，riscv32 适配未开始。
+> 状态（2026-12-10）：**riscv32 内核已在 QEMU 上启动到用户态**（Sv32、virtio-blk、ext4、用户程序均正常），正在完成 shell 验证。
 
 ## 一、已完成：QEMU riscv64 基线
 
@@ -93,6 +93,7 @@ optional = true
 > 第四次实验（2026-12-10）：补齐 lwext4 工具链与网络层，进入内核主体见 [experiment-04-lwext4-and-kernel.md](experiment-04-lwext4-and-kernel.md)。
 > 第五次实验（2026-12-10）：内核第一轮，发现 32 位 syscall ABI 差异见 [experiment-05-kernel-syscall-abi.md](experiment-05-kernel-syscall-abi.md)。
 > 第六次实验（2026-12-10）：syscall 兼容层的完整映射与实施方案见 [experiment-06-syscall-compat-design.md](experiment-06-syscall-compat-design.md)。
+> 第七次实验（2026-12-10）：riscv32 内核启动到用户态，全部踩坑与修复见 [experiment-07-boot-to-userspace.md](experiment-07-boot-to-userspace.md)。
 
 1. 给工具链装 target：
 

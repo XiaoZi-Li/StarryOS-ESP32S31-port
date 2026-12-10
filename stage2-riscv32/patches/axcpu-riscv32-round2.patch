@@ -1,0 +1,132 @@
+diff -ruN /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/axcpu-0.3.0-preview.8/src/riscv/asm.rs /home/ljorjin/starry-esp32s31/StarryOS/patches/axcpu/src/riscv/asm.rs
+--- /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/axcpu-0.3.0-preview.8/src/riscv/asm.rs	2006-07-24 09:21:28.000000000 +0800
++++ /home/ljorjin/starry-esp32s31/StarryOS/patches/axcpu/src/riscv/asm.rs	2026-12-10 11:27:34.803695738 +0800
+@@ -72,7 +72,13 @@
+ /// This function is unsafe as it changes the virtual memory address space.
+ #[inline]
+ pub unsafe fn write_user_page_table(root_paddr: PhysAddr) {
+-    unsafe { satp::set(satp::Mode::Sv39, 0, root_paddr.as_usize() >> 12) };
++    unsafe {
++        #[cfg(target_pointer_width = "64")]
++        let mode = satp::Mode::Sv39;
++        #[cfg(target_pointer_width = "32")]
++        let mode = satp::Mode::Sv32;
++        satp::set(mode, 0, root_paddr.as_usize() >> 12)
++    };
+ }
+ 
+ /// Writes the register to update the current page table root for user space
+diff -ruN /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/axcpu-0.3.0-preview.8/src/riscv/init.rs /home/ljorjin/starry-esp32s31/StarryOS/patches/axcpu/src/riscv/init.rs
+--- /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/axcpu-0.3.0-preview.8/src/riscv/init.rs	2006-07-24 09:21:28.000000000 +0800
++++ /home/ljorjin/starry-esp32s31/StarryOS/patches/axcpu/src/riscv/init.rs	2026-12-10 13:00:50.189573521 +0800
+@@ -12,6 +12,13 @@
+     unsafe {
+         #[cfg(feature = "uspace")]
+         riscv::register::sstatus::set_sum();
++        // Floating-point context switching executes FP instructions, so the
++        // FP unit must not be in the Off state even before the first user task.
++        #[cfg(feature = "fp-simd")]
++        riscv::register::sstatus::set_fs(riscv::register::sstatus::FS::Initial);
++        // The trap entry code treats a non-zero `sscratch` as "trap from U mode".
++        // Make sure firmware leftovers do not confuse the very first trap.
++        core::arch::asm!("csrw sscratch, zero");
+         crate::asm::write_trap_vector_base(trap_vector_base as *const () as usize);
+     }
+ }
+diff -ruN /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/axcpu-0.3.0-preview.8/src/riscv/macros.rs /home/ljorjin/starry-esp32s31/StarryOS/patches/axcpu/src/riscv/macros.rs
+--- /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/axcpu-0.3.0-preview.8/src/riscv/macros.rs	2006-07-24 09:21:28.000000000 +0800
++++ /home/ljorjin/starry-esp32s31/StarryOS/patches/axcpu/src/riscv/macros.rs	2026-12-10 13:02:09.794798564 +0800
+@@ -20,6 +20,10 @@
+             .popsection
+         .endm
+ 
++        .macro CLEAR_ONE_FP reg
++            fmv.w.x \reg, x0
++        .endm
++
+         .endif"#
+     };
+ }
+@@ -46,6 +50,10 @@
+             .popsection
+         .endm
+ 
++        .macro CLEAR_ONE_FP reg
++            fmv.d.x \reg, x0
++        .endm
++
+         .endif"#
+     };
+ }
+@@ -104,39 +112,38 @@
+             .endm
+ 
+             .macro CLEAR_FLOAT_REGS, base
+-                fmv.d.x f0, x0
+-                fmv.d.x f1, x0
+-                fmv.d.x f2, x0
+-                fmv.d.x f3, x0
+-                fmv.d.x f4, x0
+-                fmv.d.x f5, x0
+-                fmv.d.x f5, x0
+-                fmv.d.x f6, x0
+-                fmv.d.x f7, x0
+-                fmv.d.x f8, x0
+-                fmv.d.x f9, x0
+-                fmv.d.x f10, x0
+-                fmv.d.x f11, x0
+-                fmv.d.x f12, x0
+-                fmv.d.x f13, x0
+-                fmv.d.x f14, x0
+-                fmv.d.x f15, x0
+-                fmv.d.x f16, x0
+-                fmv.d.x f17, x0
+-                fmv.d.x f18, x0
+-                fmv.d.x f19, x0
+-                fmv.d.x f20, x0
+-                fmv.d.x f21, x0
+-                fmv.d.x f22, x0
+-                fmv.d.x f23, x0
+-                fmv.d.x f24, x0
+-                fmv.d.x f25, x0
+-                fmv.d.x f26, x0
+-                fmv.d.x f27, x0
+-                fmv.d.x f28, x0
+-                fmv.d.x f29, x0
+-                fmv.d.x f30, x0
+-                fmv.d.x f31, x0
++                CLEAR_ONE_FP f0
++                CLEAR_ONE_FP f1
++                CLEAR_ONE_FP f2
++                CLEAR_ONE_FP f3
++                CLEAR_ONE_FP f4
++                CLEAR_ONE_FP f5
++                CLEAR_ONE_FP f6
++                CLEAR_ONE_FP f7
++                CLEAR_ONE_FP f8
++                CLEAR_ONE_FP f9
++                CLEAR_ONE_FP f10
++                CLEAR_ONE_FP f11
++                CLEAR_ONE_FP f12
++                CLEAR_ONE_FP f13
++                CLEAR_ONE_FP f14
++                CLEAR_ONE_FP f15
++                CLEAR_ONE_FP f16
++                CLEAR_ONE_FP f17
++                CLEAR_ONE_FP f18
++                CLEAR_ONE_FP f19
++                CLEAR_ONE_FP f20
++                CLEAR_ONE_FP f21
++                CLEAR_ONE_FP f22
++                CLEAR_ONE_FP f23
++                CLEAR_ONE_FP f24
++                CLEAR_ONE_FP f25
++                CLEAR_ONE_FP f26
++                CLEAR_ONE_FP f27
++                CLEAR_ONE_FP f28
++                CLEAR_ONE_FP f29
++                CLEAR_ONE_FP f30
++                CLEAR_ONE_FP f31
+             .endm
+ 
+             .endif"#
