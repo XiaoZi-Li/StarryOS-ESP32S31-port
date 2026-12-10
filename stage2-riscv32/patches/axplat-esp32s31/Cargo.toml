@@ -1,0 +1,27 @@
+[package]
+name = "axplat-esp32s31"
+version = "0.3.1-pre.6"
+edition = "2024"
+description = "axplat platform package for the ESP32-S31 RISC-V board (PSRAM + CLIC + UART)"
+license = "GPL-3.0-or-later OR Apache-2.0 OR MulanPSL-2.0"
+repository = "https://github.com/Starry-OS/StarryOS"
+build = "build.rs"
+
+[features]
+default = []
+irq = ["axplat/irq"]
+smp = ["axplat/smp"]
+
+[lib]
+name = "axplat_esp32s31"
+path = "src/lib.rs"
+
+[dependencies]
+axconfig-macros = "0.2"
+axcpu = "0.3.0-preview.7"
+axplat = "0.3.1-pre.6"
+kspin = "0.1"
+lazyinit = "0.2"
+log = "0.4"
+riscv = "0.16"
+sbi-rt = { version = "0.0.3", features = ["legacy"] }

@@ -1,7 +1,9 @@
 # 阶段二：StarryOS 移植到 riscv32
 
 > 目标：先在 QEMU riscv32 上把 StarryOS 跑进 shell，再上 ESP32-S31。
-> 状态（2026-12-10）：**riscv32 内核已在 QEMU 上跑通 BusyBox 交互 shell**（Sv32、virtio-blk、ext4、动态链接均正常）。
+> 状态（2026-12-10）：**riscv32 内核已在 QEMU 上跑通 BusyBox 交互 shell**；
+> **ESP32-S31 真机已启动内核、挂载 ext2 根文件系统并跑通用户态 write/exit**。
+> 真机 BusyBox 动态 shell 仍有一个 VFS inode 被清零的板级问题，见实验 08。
 
 ## 一、已完成：QEMU riscv64 基线
 
@@ -94,6 +96,7 @@ optional = true
 > 第五次实验（2026-12-10）：内核第一轮，发现 32 位 syscall ABI 差异见 [experiment-05-kernel-syscall-abi.md](experiment-05-kernel-syscall-abi.md)。
 > 第六次实验（2026-12-10）：syscall 兼容层的完整映射与实施方案见 [experiment-06-syscall-compat-design.md](experiment-06-syscall-compat-design.md)。
 > 第七次实验（2026-12-10）：riscv32 内核启动到用户态，全部踩坑与修复见 [experiment-07-boot-to-userspace.md](experiment-07-boot-to-userspace.md)。
+> 第八次实验（2026-12-10）：ESP32-S31 真机启动、载荷格式、CLIC 与 S31 I-cache 同步，见 [experiment-08-board-bringup.md](experiment-08-board-bringup.md)。
 
 1. 给工具链装 target：
 
@@ -107,15 +110,19 @@ rustup target add riscv32imafc-unknown-none-elf --toolchain nightly-2026-02-25
 
 ## 四、到 ESP32-S31 上板的差距
 
-| 环节 | QEMU virt（riscv32） | ESP32-S31 | 差距 |
+> 已完成：`axplat-esp32s31` 平台包、loader 镜像头与 manifest、CLIC/UART/定时器、
+> ext2 ramdisk 根文件系统、用户态 write/exit 真机验证。
+> 未完成：BusyBox 动态 shell（板级 VFS inode 清零问题），详见实验 08。
+
+| 环节 | QEMU virt（riscv32） | ESP32-S31 | 现状 |
 |---|---|---|---|
-| 中断控制器 | PLIC | **CLIC**，48 源，非向量 | 新写驱动 |
-| 定时器 | CLINT | esp32s31-mtimer @ 320 MHz | 新写驱动 |
-| 串口 | 8250 | 0x2038A000，非 8250 | 新写驱动 |
-| 内存起点 | 0x80000000 | PSRAM 0x50000000 + SRAM 0x2F000000 | 链接脚本和内存管理器重写 |
-| 启动 | QEMU 直接加载内核 | ESP-IDF bootloader → loader → OpenSBI → S-mode | 复用 annoyedmilk 链路，改内核格式 |
-| 缓存 | 无 | PSRAM cached/uncached 双视图 | DMA 和页表要处理一致性 |
-| 根文件系统 | rootfs 镜像挂载 | squashfs + UBIFS | 先用内存根文件系统，最后做 |
+| 中断控制器 | PLIC | **CLIC**，48 源，非向量 | 已实现，按 bit31 判定中断 |
+| 定时器 | CLINT | esp32s31-mtimer @ 320 MHz | 已实现（SBI TIME + rdtime） |
+| 串口 | 8250 | 0x2038A000，ESP32-S3 风格 | 已实现（RX 中断 + 环形缓冲） |
+| 内存起点 | 0x80000000 | PSRAM 0x50000000 | 已实现（14.5 MB + reserved rootfs） |
+| 启动 | QEMU 直接加载内核 | ESP-IDF loader → OpenSBI → S-mode | 已实现（64 字节镜像头 + SIZE/CRC 清单） |
+| 缓存 | 无 | PSRAM cached；I-cache 不认 fence.i | 已实现（厂商 SBI 缓存同步） |
+| 根文件系统 | virtio-blk + ext4 | 内嵌 ext2 ramdisk | 已实现，BusyBox 动态加载仍有板级问题 |
 
 ## 五、参考
 

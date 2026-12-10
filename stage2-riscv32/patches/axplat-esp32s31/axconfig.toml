@@ -1,0 +1,60 @@
+# Architecture identifier.
+arch = "riscv32"                                # str
+# Platform identifier.
+platform = "esp32s31"                           # str
+# Platform package.
+package = "axplat-esp32s31"                     # str
+
+#
+# Platform configs
+#
+[plat]
+# The loader starts StarryOS on hart 1 only; hart 0 stays with the radio
+# firmware. SMP is a later stage.
+max-cpu-num = 1                     # uint
+# The Linux payload is copied by the stock loader to PSRAM 0x5000_0000.
+# Usable memory ends where the loader's firmware heap begins (0x50E8_0000).
+phys-memory-base = 0x5000_0000      # uint
+phys-memory-size = 0x00e8_0000      # uint
+# Kernel is linked where the loader puts it.
+kernel-base-paddr = 0x5000_0000     # uint
+kernel-base-vaddr = 0x5000_0000     # uint
+# On Sv32 the low 1 GiB is user space; the kernel window starts at 1 GiB.
+phys-virt-offset = 0                # uint
+phys-bus-offset = 0                 # uint
+kernel-aspace-base = 0x4000_0000    # uint
+kernel-aspace-size = 0xbfff_f000    # uint
+# 32 KiB is enough for the boot path; the runtime kernel stack is 64 KiB.
+boot-stack-size = 0x8000            # uint
+
+#
+# Device specifications
+#
+[devices]
+# S-mode CLIC window (per-interrupt registers at +0x1000), the interrupt
+# matrix block of hart 1 at 0x2058_5800, and UART0.
+mmio-ranges = [
+    [0x10a0_0000, 0x2_0000],        # S-mode CLIC window
+    [0x2038_a000, 0x1000],          # UART0
+    [0x2058_5000, 0x1000],          # interrupt matrix (both harts)
+]                                   # [(uint, uint)]
+# No PCI, no virtio, no RTC on this board.
+timer-frequency = 320_000_000       # uint
+# In CLIC mode the local timer interrupt is input 5 of the S-mode CLIC.
+timer-irq = "0x8000_0005"           # uint
+# SBI IPIs use CLIC input 1 (unused in the single-hart stage).
+ipi-irq = "0x8000_0001"             # uint
+
+# UART0, NS16550-compatible register layout of the ESP32-S3 style UART.
+uart-paddr = 0x2038_a000            # uint
+uart-irq = 32                       # uint
+
+# Embedded ext4 rootfs. The deployment payload pads the kernel to 2 MiB and
+# appends the image here. The kernel's BSS currently ends around 0x5018_b000,
+# so 0x5020_0000 leaves headroom; the free region before the rootfs is small
+# and axruntime initializes the allocator with the largest free region.
+rootfs-paddr = 0x5020_0000          # uint
+rootfs-size = 0x001f_f000           # uint
+
+# No memory-mapped virtio devices on this board.
+virtio-mmio-ranges = []             # [(uint, uint)]
