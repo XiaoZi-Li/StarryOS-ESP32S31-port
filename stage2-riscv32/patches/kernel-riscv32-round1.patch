@@ -169,14 +169,14 @@ index 6a0d2eb..14c2274 100644
          mod loongarch64;
 diff --git a/kernel/src/config/riscv32.rs b/kernel/src/config/riscv32.rs
 new file mode 100644
-index 0000000..bdc857d
+index 0000000..f45042a
 --- /dev/null
 +++ b/kernel/src/config/riscv32.rs
 @@ -0,0 +1,27 @@
 +//! Architecture-specific configurations for RISC-V 32-bit (Sv32).
 +
 +/// The size of the kernel stack.
-+pub const KERNEL_STACK_SIZE: usize = 0x4_0000;
++pub const KERNEL_STACK_SIZE: usize = 0x1_0000;
 +
 +/// The base address of the user space.
 +pub const USER_SPACE_BASE: usize = 0x1000;
