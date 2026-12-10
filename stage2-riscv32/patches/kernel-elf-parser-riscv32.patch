@@ -1,6 +1,19 @@
+diff -ruN /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/kernel-elf-parser-0.3.4/src/info.rs /home/ljorjin/starry-esp32s31/StarryOS/patches/kernel-elf-parser/src/info.rs
+--- /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/kernel-elf-parser-0.3.4/src/info.rs	2006-07-24 09:21:28.000000000 +0800
++++ /home/ljorjin/starry-esp32s31/StarryOS/patches/kernel-elf-parser/src/info.rs	2026-12-10 13:15:51.735177041 +0800
+@@ -134,6 +134,9 @@
+         ]
+         .into_iter()
+         .chain(ldso_base.into_iter().map(|base| (AuxType::BASE, base)))
++        // Linux terminates the vector with an AT_NULL entry; libc scans until
++        // it sees a zero tag and would otherwise read past the vector.
++        .chain(core::iter::once((AuxType::NULL, 0)))
+         .map(|(at, val)| AuxEntry::new(at, val))
+     }
+ }
 diff -ruN /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/kernel-elf-parser-0.3.4/src/user_stack.rs /home/ljorjin/starry-esp32s31/StarryOS/patches/kernel-elf-parser/src/user_stack.rs
 --- /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae/kernel-elf-parser-0.3.4/src/user_stack.rs	2006-07-24 09:21:28.000000000 +0800
-+++ /home/ljorjin/starry-esp32s31/StarryOS/patches/kernel-elf-parser/src/user_stack.rs	2026-12-10 13:00:00.024105861 +0800
++++ /home/ljorjin/starry-esp32s31/StarryOS/patches/kernel-elf-parser/src/user_stack.rs	2026-12-10 13:18:44.478897490 +0800
 @@ -77,23 +77,8 @@
      let padding_null = "\0".repeat(8);
      let sp = push(padding_null.as_bytes());
@@ -27,31 +40,56 @@ diff -ruN /home/ljorjin/.cargo/registry/src/mirrors.ustc.edu.cn-38d0e5eb5da2abae
      let mut has_random = false;
      let mut has_execfn = false;
      for entry in auxv.iter() {
-@@ -107,6 +92,23 @@
+@@ -107,23 +92,54 @@
              break;
          }
      }
+-    push(auxv.as_bytes());
 +
 +    push(&b"\0".repeat(sp % 16));
 +
++    // Build the final auxiliary vector as one block: drop any existing
++    // terminator, append the missing entries, and terminate with AT_NULL.
++    // (Appending entries after pushing the block would place them *before*
++    // it on the stack, since each push prepends.)
++    let mut aux_entries: Vec<AuxEntry> = auxv
++        .iter()
++        .copied()
++        .filter(|entry| entry.get_type() != AuxType::NULL)
++        .collect();
+     if !has_random {
+-        push(AuxEntry::new(AuxType::RANDOM, random_str_pos).as_bytes());
++        aux_entries.push(AuxEntry::new(AuxType::RANDOM, random_str_pos));
+     }
+     if !has_execfn {
+-        push(AuxEntry::new(AuxType::EXECFN, argv_slice[0]).as_bytes());
++        aux_entries.push(AuxEntry::new(AuxType::EXECFN, argv_slice[0]));
+     }
++    aux_entries.push(AuxEntry::new(AuxType::NULL, 0));
++
 +    // Align the stack to 16 bytes. Compute the exact number of bytes that will
-+    // be pushed below (the NULL terminators are 8 bytes, not pointer-sized).
-+    let aux_entries = auxv.len() + (!has_random as usize) + (!has_execfn as usize);
-+    let bytes_below = aux_entries * core::mem::size_of::<AuxEntry>()
-+        + 8
-+        + envs.len() * core::mem::size_of::<usize>()
-+        + 8
-+        + args.len() * core::mem::size_of::<usize>()
-+        + core::mem::size_of::<usize>();
++    // be pushed below; the NULL terminators are pointer-sized.
++    let ptr = core::mem::size_of::<usize>();
++    let bytes_below = aux_entries.len() * core::mem::size_of::<AuxEntry>()
++        + ptr
++        + envs.len() * ptr
++        + ptr
++        + args.len() * ptr
++        + ptr;
 +    let pad = (16 - bytes_below % 16) % 16;
 +    push(&alloc::vec![0u8; pad]);
 +    let top_before_aux = push(&[]);
 +
-+    // Push auxiliary vectors
-     push(auxv.as_bytes());
-     if !has_random {
-         push(AuxEntry::new(AuxType::RANDOM, random_str_pos).as_bytes());
-@@ -123,7 +125,10 @@
++    // Push the whole auxiliary vector block
++    push(aux_entries.as_slice().as_bytes());
+ 
+     // Push the argv and envp pointers
+-    push(padding_null.as_bytes());
++    push(&alloc::vec![0u8; ptr]);
+     push(envs_slice.as_bytes());
+-    push(padding_null.as_bytes());
++    push(&alloc::vec![0u8; ptr]);
+     push(argv_slice.as_bytes());
      // Push argc
      let sp = push(args.len().as_bytes());
  

@@ -1,7 +1,7 @@
 # 阶段二：StarryOS 移植到 riscv32
 
 > 目标：先在 QEMU riscv32 上把 StarryOS 跑进 shell，再上 ESP32-S31。
-> 状态（2026-12-10）：**riscv32 内核已在 QEMU 上启动到用户态**（Sv32、virtio-blk、ext4、用户程序均正常），正在完成 shell 验证。
+> 状态（2026-12-10）：**riscv32 内核已在 QEMU 上跑通 BusyBox 交互 shell**（Sv32、virtio-blk、ext4、动态链接均正常）。
 
 ## 一、已完成：QEMU riscv64 基线
 

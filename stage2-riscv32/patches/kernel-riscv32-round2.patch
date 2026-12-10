@@ -506,7 +506,7 @@ index 5243f0e..13524e2 100644
  use starry_signal::SignalSet;
  
 diff --git a/kernel/src/syscall/io_mpx/poll.rs b/kernel/src/syscall/io_mpx/poll.rs
-index 58f0d7f..57e78a4 100644
+index 58f0d7f..ad3c4ea 100644
 --- a/kernel/src/syscall/io_mpx/poll.rs
 +++ b/kernel/src/syscall/io_mpx/poll.rs
 @@ -4,7 +4,7 @@ use axerrno::{AxError, AxResult};
@@ -518,6 +518,31 @@ index 58f0d7f..57e78a4 100644
  use starry_signal::SignalSet;
  
  use super::FdPollSet;
+@@ -104,10 +104,22 @@ pub fn sys_ppoll(
+     sigsetsize: usize,
+ ) -> AxResult<isize> {
+     check_sigset_size(sigsetsize)?;
+-    let fds = fds.get_as_mut_slice(nfds.try_into().map_err(|_| AxError::InvalidInput)?)?;
++    let nfds: usize = nfds.try_into().map_err(|_| AxError::InvalidInput)?;
++    let fds: &mut [pollfd] = if nfds == 0 {
++        &mut []
++    } else {
++        fds.get_as_mut_slice(nfds)?
++    };
+     let timeout = nullable!(timeout.get_as_ref())?
+         .map(|ts| ts.try_into_time_value())
+         .transpose()?;
++    let sigmask = if sigmask.is_null() {
++        None
++    } else {
++        Some(crate::syscall::signal::read_sigset(
++            sigmask.address().as_usize() as *const SignalSet,
++        )?)
++    };
+     // TODO: handle signal
+-    do_poll(fds, timeout, nullable!(sigmask.get_as_ref())?.copied())
++    do_poll(fds, timeout, sigmask)
+ }
 diff --git a/kernel/src/syscall/io_mpx/select.rs b/kernel/src/syscall/io_mpx/select.rs
 index e05b592..a483ddd 100644
 --- a/kernel/src/syscall/io_mpx/select.rs
@@ -551,23 +576,18 @@ index 9aed4b6..1230fdb 100644
              msg_lrpid: Pid::from(0u32) as _,
          };
 diff --git a/kernel/src/syscall/mm/mmap.rs b/kernel/src/syscall/mm/mmap.rs
-index 3cd7b2f..5b5260b 100644
+index 3cd7b2f..2250b06 100644
 --- a/kernel/src/syscall/mm/mmap.rs
 +++ b/kernel/src/syscall/mm/mmap.rs
-@@ -93,8 +93,12 @@ pub fn sys_mmap(
+@@ -93,7 +93,7 @@ pub fn sys_mmap(
      prot: u32,
      flags: u32,
      fd: i32,
 -    offset: isize,
 +    offset: i64,
  ) -> AxResult<isize> {
-+    debug!(
-+        "sys_mmap <= addr: {addr:#x?}, length: {length:#x?}, prot: {prot:#x?}, flags: {flags:#x?}, \
-+         fd: {fd:?}, offset: {offset:?}"
-+    );
      if length == 0 {
          return Err(AxError::InvalidInput);
-     }
 diff --git a/kernel/src/syscall/mod.rs b/kernel/src/syscall/mod.rs
 index d63c2b2..ccc1cad 100644
 --- a/kernel/src/syscall/mod.rs
@@ -981,10 +1001,16 @@ index d63c2b2..ccc1cad 100644
          _ => {
              warn!("Unimplemented syscall: {sysno}");
 diff --git a/kernel/src/syscall/signal.rs b/kernel/src/syscall/signal.rs
-index bccdbb7..7e2aaaf 100644
+index bccdbb7..218887a 100644
 --- a/kernel/src/syscall/signal.rs
 +++ b/kernel/src/syscall/signal.rs
-@@ -7,8 +7,8 @@ use axtask::{
+@@ -1,4 +1,4 @@
+-use core::{future::poll_fn, task::Poll};
++use core::{future::poll_fn, mem::MaybeUninit, task::Poll};
+ 
+ use axerrno::{AxError, AxResult, LinuxError};
+ use axhal::uspace::UserContext;
+@@ -7,12 +7,12 @@ use axtask::{
      future::{self, block_on},
  };
  use linux_raw_sys::general::{
@@ -995,6 +1021,62 @@ index bccdbb7..7e2aaaf 100644
  };
  use starry_process::Pid;
  use starry_signal::{SignalInfo, SignalSet, SignalStack, Signo};
+-use starry_vm::{VmMutPtr, VmPtr};
++use starry_vm::{VmMutPtr, VmPtr, vm_read_slice, vm_write_slice};
+ 
+ use crate::{
+     task::{
+@@ -22,6 +22,27 @@ use crate::{
+     time::TimeValueLike,
+ };
+ 
++/// Reads a `SignalSet` from user memory without requiring natural alignment.
++///
++/// The 32-bit ABI's `sigset_t` is 4-byte aligned while the kernel type is
++/// 8-byte aligned, so the generic `vm_read` helpers would reject valid
++/// pointers.
++pub(crate) fn read_sigset(ptr: *const SignalSet) -> AxResult<SignalSet> {
++    let mut bytes = [MaybeUninit::<u8>::uninit(); size_of::<SignalSet>()];
++    vm_read_slice(ptr as *const u8, &mut bytes)?;
++    // SAFETY: any bit pattern is a valid `SignalSet`.
++    Ok(unsafe { core::ptr::read_unaligned(bytes.as_ptr().cast::<SignalSet>()) })
++}
++
++/// Writes a `SignalSet` to user memory without requiring natural alignment.
++pub(crate) fn write_sigset(ptr: *mut SignalSet, value: SignalSet) -> AxResult<()> {
++    let bytes = unsafe {
++        core::slice::from_raw_parts((&raw const value).cast::<u8>(), size_of::<SignalSet>())
++    };
++    vm_write_slice(ptr as *mut u8, bytes)?;
++    Ok(())
++}
++
+ pub(crate) fn check_sigset_size(size: usize) -> AxResult<()> {
+     if size != size_of::<SignalSet>() && size != 0 {
+         return Err(AxError::InvalidInput);
+@@ -46,11 +67,11 @@ pub fn sys_rt_sigprocmask(
+     let old = sig.blocked();
+ 
+     if let Some(oldset) = oldset.nullable() {
+-        oldset.vm_write(old)?;
++        write_sigset(oldset, old)?;
+     }
+ 
+     if let Some(set) = set.nullable() {
+-        let set = unsafe { set.vm_read_uninit()?.assume_init() };
++        let set = read_sigset(set)?;
+ 
+         let set = match how as u32 {
+             SIG_BLOCK => old | set,
+@@ -219,7 +240,7 @@ pub fn sys_rt_sigtimedwait(
+ ) -> AxResult<isize> {
+     check_sigset_size(sigsetsize)?;
+ 
+-    let set = unsafe { set.vm_read_uninit()?.assume_init() };
++    let set = read_sigset(set)?;
+ 
+     let timeout = if let Some(ts) = timeout.nullable() {
+         let ts = unsafe { ts.vm_read_uninit()?.assume_init() };
 diff --git a/kernel/src/syscall/sync/futex.rs b/kernel/src/syscall/sync/futex.rs
 index 129abbc..103536f 100644
 --- a/kernel/src/syscall/sync/futex.rs
