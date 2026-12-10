@@ -87,6 +87,8 @@ optional = true
 
 ## 三、下一步实验
 
+> 第一次实验已经跑过（2026-12-10），7 类错误清单和分析见 [experiment-01-riscv32-first-build.md](experiment-01-riscv32-first-build.md)。
+
 1. 给工具链装 target：
 
 ```bash
