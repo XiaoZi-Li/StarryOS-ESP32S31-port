@@ -269,3 +269,20 @@ PID   USER     COMMAND
 --- sending: echo STAR-OK
 STAR-OK
 ```
+
+## 十一、已知问题（2026-12-10 收工记录）
+
+`cd` 进入挂载点（例如 `cd /tmp`）后，再用重定向创建文件（`echo hi > /tmp/x`），
+文件不会出现，且子进程退出时会在 `Arc<Mountpoint>::drop_slow` 里触发
+Supervisor Page Fault（空指针写）。已确认：
+
+- `chdir` 解析出的 Location 本身是有效的（mountpoint dev=4，指针正常）；
+- panic 时被析构的 Mountpoint 字段是垃圾值（dev=0、root=0x8），说明拿到的是
+  失效的 Arc 指针；
+- 临时打印 `Drop for Mountpoint` 与“永久钉住 mountpoint”都不能避免，
+  因此问题更可能在 FsContext 克隆 / 进程退出回收路径，而不是普通挂载点释放。
+
+第二天继续排查的方向：`do_clone` 里 FS_CONTEXT 的 `scope_mut(...).lock().clone_from(...)`、
+进程退出后 GC 任务回收 `ProcessData` 的顺序，以及 scope-local 的存储生命周期。
+当前板上镜像已回退到不带调试代码的版本，普通命令（`/hello`、`uname`、`ls`、`cat`、
+`ps`、`free`）均正常。

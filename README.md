@@ -39,6 +39,10 @@
   [shell 交互日志](stage2-riscv32/logs/board-shell-20261210.log)、
   [RGB 心跳日志](stage2-riscv32/logs/board-rgb-heartbeat-20261210.log)、
   [串口连接说明](stage2-riscv32/board-connect.md)。
+- 已知问题（2026-12-10 收工前记录，次日继续）：`cd` 进入某个挂载点（如 `/tmp`）后，
+  再用重定向创建文件会在子进程退出时触发一次 `Arc<Mountpoint>` 析构 panic
+  （疑似 FsContext 克隆/任务回收路径的 use-after-free）。普通 shell 用法
+  （cwd 在 `/`，或只在 `/tmp` 下直接读写）不受影响；后续会继续定位。
 - 当前板子跑的就是 BusyBox shell 镜像，串口是 COM10/115200；
   SSH 需要网络驱动 + `net-ng` + sshd，尚未启用。原厂 Linux 整片备份可随时回退。
 - 相关提交：`b52c28a`（真机启动）、`8f1c827`（RGB 心跳）、`691d5f4`（启动日志与串口指南）。
