@@ -9,7 +9,9 @@
 | `axruntime/` | 0.3.0-preview.2 | 初始化分配器前清零所有 FREE 段；选**最大**空闲段初始化，其余段失败只告警 |
 | `axdriver/` | 0.3.0-preview.2 | `default = []`（板上不要 PCI）；ramdisk 从 `ROOTFS_PADDR/ROOTFS_SIZE` 的 PSRAM 镜像建立 |
 | `axfs-ng/` | 0.3.0-preview.2 | ext4 `read_dir` 跳过 `ino == 0` 的空目录项 |
-| `kernel/` | StarryOS `2e075ac` | `s31_icache_sync`（厂商 SBI 0x09000612 func 4）、可执行页缺页后按页同步 I-cache、`esp32s31` feature 裁剪、`-C link-arg` 等 |
+| `axplat-esp32s31/` | 本仓库平台包 | `console.rs`：TX 走 OpenSBI DBCN，RX 仍用 UART 中断 + 环形缓冲（S31 上轮询 TX FIFO 状态位会永久“满”） |
+| `page_table_multiarch/` | 0.3.0-preview.2 | Sv32 `copy_from` 深拷贝内核 L2 页表（地址空间不共享）；`drop` 只释放 1 页根表（Sv32 根表 4 KB，不是 ARMv7 的 16 KB） |
+| `kernel/` | StarryOS `2e075ac` | `s31_icache_sync`（厂商 SBI 0x09000612 func 4）、可执行页缺页后按页同步 I-cache、`esp32s31` feature 裁剪、`-C link-arg`；pseudofs inode 改用原子计数器（修 `ps` 的 slab panic） |
 | `starryos/` | 同上 | `esp32s31` feature、板级 `init-board.sh`、链接平台包 |
 
 平台包本身在 [`../axplat-esp32s31`](../axplat-esp32s31)。

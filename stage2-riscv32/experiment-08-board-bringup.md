@@ -2,8 +2,8 @@
 
 > 日期：2026-12-10
 > 目标：把 riscv32 内核从 QEMU 搬到 ESP32-S31-Function-CoreBoard-1 真机。
-> 结果：**内核在真机启动，PSRAM / ext2 根文件系统 / 用户态 / write+exit 全链路跑通**。
-> 板上 BusyBox 动态 shell 仍有一个 VFS inode 被清零的板级问题，见文末。
+> 结果：**上电直接进入 BusyBox shell，外部命令（fork/exec）跑通**，PSRAM / ext2 /
+> 用户态 / 动态链接全链路正常，`/hello`、`uname -a`、`ls`、`cat`、`ps`、`free` 均通过。
 
 ## 一、启动链与载荷格式
 
@@ -222,3 +222,50 @@ SSH 暂不可用：StarryOS 还没有 S31 网络驱动、`net-ng` 协议栈和 s
 | `tools/smoke_s31.S` | 192 字节 UART 冒烟镜像，先验证 loader/头部/CRC |
 
 日志：`~/starry-esp32s31/logs/build-board.log`、串口日志见仓库 `stage2-riscv32/logs/`（如有归档）。
+
+## 十、让 BusyBox shell 真正可用（2026-12-10 下午）
+
+上电进入 `/ #` 后，执行任何外部命令都会“卡死”。逐层打点后定位到四个独立问题：
+
+### 1. UART TX 轮询把 hart 卡死（伪 hang）
+
+`send_byte` 轮询 `UART_STATUS.txfifo_cnt`（S31 上该字段不可靠，且 UART0 与 hart 0 的
+loader 共享），一旦读到“永远满”就在自旋里出不来；此时定时器也不再响应，看起来像整机
+挂死。把内核 console 输出改走 OpenSBI 的 DBCN（`sbi_rt::console_write_byte`）后，
+fork/exec 立刻跑通；RX 仍用本地 UART 中断 + 环形缓冲。
+
+### 2. Sv32 页表共享导致内核映射被释放
+
+`PageTable32::copy_from` 原本把内核根页表项按值复制，用户地址空间与内核共享 L2 页表，
+靠 `borrowed_entries` 位图避免重复释放。实测子进程退出后，shell 的内核 UART 映射
+（VA `0xE038A000`）会丢失，随后 UART 中断里触发 Supervisor Page Fault。
+修复：`copy_from` 改为**深拷贝**——为每个非大页项分配私有 L2 页表并复制内容，
+地址空间彻底独立，任何释放都不会影响其他地址空间。
+
+### 3. Sv32 根页表被当成 16 KB 释放
+
+`PageTable32::drop` 按 ARMv7-A 的 4 页（16 KB）释放根页表，但 Sv32 根表只有 4 KB；
+这会连带释放后面 3 个仍在使用的页。已按架构区分：ARMv7 释放 4 页，其余释放 1 页。
+
+### 4. `ps` 触发 slab 内部 panic
+
+`SimpleFs::alloc_inode` 用 `slab::Slab` 分配 inode，`ps` 遍历 /proc 时命中
+`slab::insert_at` 的 `unreachable!()`。改为单调递增的 `portable_atomic::AtomicU64`
+计数器（inode 不复用），`ps` / `free` 恢复正常。
+
+### 最终验证
+
+见 [logs/board-shell-20261210.log](logs/board-shell-20261210.log)：启动横幅 →
+`/hello` → `uname -a` → `ls /` → `ls /bin` → `cat /proc/meminfo` → `ps` → `free`
+→ `echo STAR-OK`，全部返回、无 panic，RGB 心跳持续。
+
+```
+--- sending: uname -a
+Linux starry 10.0.0 10.0.0 riscv32 GNU/Linux
+--- sending: ps
+PID   USER     COMMAND
+    7 root     {busybox} /bin/sh
+   13 root     {busybox} ps
+--- sending: echo STAR-OK
+STAR-OK
+```

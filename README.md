@@ -9,7 +9,7 @@
 | 阶段 | 内容 | 状态 |
 |---|---|---|
 | 阶段一 | 硬件准备、跑通社区 Linux、弄清启动链路与内存布局 | **完成（2026-12-09）** |
-| 阶段二 | StarryOS 补 riscv32 支持，QEMU 跑通，再上板 | **基本完成（2026-12-10）**：QEMU riscv32 已跑通 BusyBox shell；真机已启动内核、挂载 ext2、跑通用户态与 RGB 心跳。BusyBox 动态 shell 仍有板级 VFS 问题 |
+| 阶段二 | StarryOS 补 riscv32 支持，QEMU 跑通，再上板 | **完成（2026-12-10）**：QEMU riscv32 BusyBox shell 跑通；真机上电直接进入 BusyBox shell，可 fork/exec 外部命令（`uname`、`ls`、`cat`、`ps`、`free` 等），结果与板上 Linux 一致 |
 | 阶段三 | DMA / 千兆网口 / 双核 SMP | 未开始 |
 
 阶段一的结论：板子上跑起了 annoyedmilk 的 Linux 7.3.7（Buildroot 2026.11，镜像 v1.0.0-rc3），串口进 shell，Wi-Fi 和 SSH 可用。启动链路和内存布局已用实机日志验证，见 `docs/`。
@@ -18,15 +18,26 @@
 
 - QEMU riscv32：Sv32、virtio-blk、ext4、动态链接，BusyBox 1.38 交互 shell 跑通。
 - ESP32-S31 真机：loader → OpenSBI → StarryOS，PSRAM 14.5 MB、CLIC、UART 中断、
-  320 MHz mtimer 全部工作；内嵌 ext2 根文件系统；用户态 `write/exit` 成功。
+  320 MHz mtimer 全部工作；内嵌 ext2 根文件系统；上电直接进入 BusyBox shell。
+- shell 可以 fork/exec 板上自带 BusyBox 的动态 applet，`/hello` 静态程序也能运行；
+  `uname -a`、`ls /`、`ls /bin`、`cat /proc/meminfo`、`ps`、`free` 均正常返回。
 - RGB 心跳稳定性测试：GPIO60 上的 WS2812 每 500 ms 换色，串口持续打印心跳。
-- 关键修复：物理 hart 1 → 逻辑 CPU 0；CLIC 按 `scause` bit31 判定中断；
-  S31 的 I-cache 需要厂商 SBI `0x09000612` 同步（`fence.i` 无效）；
-  多段空闲内存选最大段、启动清零 PSRAM；ext2 目录跳过 inode 0。
+- 关键修复：
+  - 物理 hart 1 → 逻辑 CPU 0；CLIC 按 `scause` bit31 判定中断；
+  - S31 的 I-cache 需要厂商 SBI `0x09000612` 同步（`fence.i` 无效）；
+  - 多段空闲内存选最大段、启动清零 PSRAM；ext2 目录跳过 inode 0；
+  - **控制台输出改走 OpenSBI DBCN**：S31 上轮询 UART TX FIFO 状态位会永久“满”，
+    导致 fork 后随机卡死（详见实验 08）；
+  - **Sv32 页表深拷贝**：`PageTable32::copy_from` 不再与内核共享 L2 页表，
+    避免用户进程退出释放页表时破坏其他地址空间的内核映射
+    （表现为 UART 映射丢失、Supervisor Page Fault）；
+  - Sv32 根页表只有 4 KB，`Drop` 改为只释放 1 页；
+  - pseudofs 的 inode 改为原子计数器，修复 `ps` 触发 slab 内部崩溃。
 - 证据：[实验 08](stage2-riscv32/experiment-08-board-bringup.md)、
   [完整启动日志](stage2-riscv32/logs/board-boot-20261210.log)、
+  [shell 交互日志](stage2-riscv32/logs/board-shell-20261210.log)、
   [串口连接说明](stage2-riscv32/board-connect.md)。
-- 当前板子跑的是稳定性镜像（hello + LED 心跳），串口是 COM10/115200；
+- 当前板子跑的就是 BusyBox shell 镜像，串口是 COM10/115200；
   SSH 需要网络驱动 + `net-ng` + sshd，尚未启用。原厂 Linux 整片备份可随时回退。
 - 相关提交：`b52c28a`（真机启动）、`8f1c827`（RGB 心跳）、`691d5f4`（启动日志与串口指南）。
 

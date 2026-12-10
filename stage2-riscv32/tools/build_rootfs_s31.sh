@@ -22,6 +22,13 @@ cp "$USERLAND/libc.so" "$ROOT/lib/libc.so"
 chmod 755 "$ROOT/lib/libc.so"
 ln -sf libc.so "$ROOT/lib/ld-musl-riscv32-sf.so.1"
 
+# Static write/exit test binary, handy for isolating fork/exec from the
+# dynamic loader.
+if [ -f "$BASE/hello_s31/hello" ]; then
+    cp "$BASE/hello_s31/hello" "$ROOT/hello"
+    chmod 755 "$ROOT/hello"
+fi
+
 # BusyBox dispatches on argv[0], so create the usual applet links.
 for applet in \
     sh ash ls cat cp mv rm mkdir rmdir ln chmod chown touch stat \

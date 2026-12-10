@@ -41,22 +41,29 @@ Domain0 Next Address : 0x50000000
   PSRAM 16 MB | UART0 115200 | CLIC timer 320 MHz
   type: serial console (SSH not enabled yet)
 ====================================================
-HELLO-FROM-S31-USERSPACE
+Welcome to Starry OS on ESP32-S31 (riscv32, single hart)!
 [s31-led] heartbeat 0: rgb=(255,0,0)
 ...
+/ # /hello
+HELLO-FROM-S31-USERSPACE
+/ # uname -a
+Linux starry 10.0.0 10.0.0 riscv32 GNU/Linux
 ```
 
-已归档的完整日志：[`logs/board-boot-20261210.log`](logs/board-boot-20261210.log)。
+已归档的完整日志：
+[`logs/board-boot-20261210.log`](logs/board-boot-20261210.log)、
+[`logs/board-shell-20261210.log`](logs/board-shell-20261210.log)（含 `ps` / `free` 等命令）。
 
 ## 为什么现在不能 SSH
 
 StarryOS 当前是阶段二的最小系统：
 
 - 没有网络设备驱动（S31 的 Wi-Fi 固件在 hart 0，以太网驱动也未移植）；
-- 没有启用 `net-ng` 协议栈，也没有 sshd；
-- 用户态 BusyBox 动态 shell 还有一个板级 VFS 问题待修。
+- 没有启用 `net-ng` 协议栈，也没有 sshd。
 
-所以现在的“登录”方式是串口控制台。要恢复原厂 Linux 的 SSH，可以整片写回备份：
+所以现在的“登录”方式是串口控制台，但 **BusyBox shell 已可用**：
+可以 fork/exec 板上的动态 applet，`uname`、`ls`、`cat`、`ps`、`free` 都正常。
+要恢复原厂 Linux 的 SSH，可以整片写回备份：
 
 ```
 esptool --chip esp32s31 -p COM10 -b 921600 write-flash 0x0 `
