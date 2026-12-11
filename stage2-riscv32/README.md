@@ -2,7 +2,7 @@
 
 > **要直接复现，用可复现构建包**：
 > [StarryOS-ESP32S31](https://github.com/XiaoZi-Li/StarryOS-ESP32S31)（已验证版本
-> [`v0.1.0-bringup`](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/tree/v0.1.0-bringup)，
+> [`v0.1.1-bringup`](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/tree/v0.1.1-bringup)，
 > 含补丁、构建/刷写脚本、真机验证过的 prebuilt payload）。
 > 本文档只记录过程与实验细节。
 
@@ -12,7 +12,8 @@
 > 板子当前通过 **USB-UART 串口**（COM10，115200）连接，启动横幅与完整日志见
 > [board-connect.md](board-connect.md) 和 [logs/board-boot-20261210.log](logs/board-boot-20261210.log)。
 > SSH 需要网络驱动 + 协议栈 + sshd，尚未启用。
-> 真机 BusyBox 动态 shell 仍有一个 VFS inode 被清零的板级问题，见实验 08。
+> 真机 BusyBox 动态 shell 的挂载点清零问题已于 2026-12-11 定位并修复
+> （根因是第二段空闲内存加入 slab 堆后提前复用活动块），见实验 09。
 
 ## 一、已完成：QEMU riscv64 基线
 
@@ -106,6 +107,7 @@ optional = true
 > 第六次实验（2026-12-10）：syscall 兼容层的完整映射与实施方案见 [experiment-06-syscall-compat-design.md](experiment-06-syscall-compat-design.md)。
 > 第七次实验（2026-12-10）：riscv32 内核启动到用户态，全部踩坑与修复见 [experiment-07-boot-to-userspace.md](experiment-07-boot-to-userspace.md)。
 > 第八次实验（2026-12-10）：ESP32-S31 真机启动、载荷格式、CLIC 与 S31 I-cache 同步，见 [experiment-08-board-bringup.md](experiment-08-board-bringup.md)。
+> 第九次实验（2026-12-11）：`cd` 进挂载点后析构 panic 的根因（多段空闲内存导致堆块提前复用）与修复，见 [experiment-09-mountpoint-uaf.md](experiment-09-mountpoint-uaf.md)。
 > 连接板子与启动日志：[board-connect.md](board-connect.md)、[logs/board-boot-20261210.log](logs/board-boot-20261210.log)。
 
 1. 给工具链装 target：

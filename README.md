@@ -12,11 +12,11 @@
 
 | 你要做什么 | 去哪里 |
 |---|---|
-| 不编译，直接刷到板子 | [prebuilt payload](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/tree/v0.1.0-bringup/prebuilt)（已真机验证） |
-| 从源码从头构建 | [REPRODUCE.md](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/blob/v0.1.0-bringup/REPRODUCE.md) |
-| 只要完整移植补丁 | [patches/esp32s31-port.patch](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/blob/v0.1.0-bringup/patches/esp32s31-port.patch) |
+| 不编译，直接刷到板子 | [prebuilt payload](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/tree/v0.1.1-bringup/prebuilt)（已真机验证） |
+| 从源码从头构建 | [REPRODUCE.md](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/blob/v0.1.1-bringup/REPRODUCE.md) |
+| 只要完整移植补丁 | [patches/esp32s31-port.patch](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/blob/v0.1.1-bringup/patches/esp32s31-port.patch) |
 
-以上链接固定在已验证版本 [`v0.1.0-bringup`](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/tree/v0.1.0-bringup)，
+以上链接固定在已验证版本 [`v0.1.1-bringup`](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/tree/v0.1.1-bringup)，
 不随后续开发变化；最新内容见 [StarryOS-ESP32S31 主分支](https://github.com/XiaoZi-Li/StarryOS-ESP32S31)。
 
 ## 进度
@@ -54,10 +54,12 @@
   [shell 交互日志](stage2-riscv32/logs/board-shell-20261210.log)、
   [RGB 心跳日志](stage2-riscv32/logs/board-rgb-heartbeat-20261210.log)、
   [串口连接说明](stage2-riscv32/board-connect.md)。
-- 已知问题（2026-12-10 收工前记录，次日继续）：`cd` 进入某个挂载点（如 `/tmp`）后，
-  再用重定向创建文件会在子进程退出时触发一次 `Arc<Mountpoint>` 析构 panic
-  （疑似 FsContext 克隆/任务回收路径的 use-after-free）。普通 shell 用法
-  （cwd 在 `/`，或只在 `/tmp` 下直接读写）不受影响；后续会继续定位。
+- **已修复（2026-12-11）**：`cd` 进入挂载点后重定向/执行外部命令触发的
+  `Arc<Mountpoint>` 析构 panic。根因不是 VFS，而是 ESP32-S31 的两段空闲内存：
+  第二段（内核 BSS 与 rootfs 之间的小段）加入 slab 堆后，活动堆块会被提前
+  当作空闲块复用，挂载点对象被清零。修复：只使用最大空闲段，其余段跳过
+  （`patches/axruntime`）。排查过程见
+  [实验 09](stage2-riscv32/experiment-09-mountpoint-uaf.md)。
 - 当前板子跑的就是 BusyBox shell 镜像，串口是 COM10/115200；
   SSH 需要网络驱动 + `net-ng` + sshd，尚未启用。原厂 Linux 整片备份可随时回退。
 - 相关提交：`b52c28a`（真机启动）、`8f1c827`（RGB 心跳）、`691d5f4`（启动日志与串口指南）。

@@ -286,3 +286,9 @@ Supervisor Page Fault（空指针写）。已确认：
 进程退出后 GC 任务回收 `ProcessData` 的顺序，以及 scope-local 的存储生命周期。
 当前板上镜像已回退到不带调试代码的版本，普通命令（`/hello`、`uname`、`ls`、`cat`、
 `ps`、`free`）均正常。
+
+> **2026-12-11 更新：已修复，根因与 VFS 无关。**
+> 真机第二段空闲内存（内核 BSS 与 rootfs 之间的小段）加入 slab 堆后，
+> 活动堆块会被提前复用，`/tmp` 挂载点的 `ArcInner` 在 fork 时被清零，
+> 子进程退出析构时 panic。修复：只使用最大空闲段（`patches/axruntime`）。
+> 完整定位过程见 [实验 09](experiment-09-mountpoint-uaf.md)。
