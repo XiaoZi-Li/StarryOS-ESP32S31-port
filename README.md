@@ -8,6 +8,17 @@
 
 > 本仓库是个人进展记录，不是 StarryOS 官方仓库。板子：ESP32-S31-Function-CoreBoard-1（模组 WROOM-3，16 MB Flash / 16 MB PSRAM）。
 
+## 直接复现（入口）
+
+| 你要做什么 | 去哪里 |
+|---|---|
+| 不编译，直接刷到板子 | [prebuilt payload](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/tree/v0.1.0-bringup/prebuilt)（已真机验证） |
+| 从源码从头构建 | [REPRODUCE.md](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/blob/v0.1.0-bringup/REPRODUCE.md) |
+| 只要完整移植补丁 | [patches/esp32s31-port.patch](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/blob/v0.1.0-bringup/patches/esp32s31-port.patch) |
+
+以上链接固定在已验证版本 [`v0.1.0-bringup`](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/tree/v0.1.0-bringup)，
+不随后续开发变化；最新内容见 [StarryOS-ESP32S31 主分支](https://github.com/XiaoZi-Li/StarryOS-ESP32S31)。
+
 ## 进度
 
 | 阶段 | 内容 | 状态 |

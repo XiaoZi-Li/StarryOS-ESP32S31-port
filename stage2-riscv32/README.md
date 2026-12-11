@@ -1,5 +1,11 @@
 # 阶段二：StarryOS 移植到 riscv32
 
+> **要直接复现，用可复现构建包**：
+> [StarryOS-ESP32S31](https://github.com/XiaoZi-Li/StarryOS-ESP32S31)（已验证版本
+> [`v0.1.0-bringup`](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/tree/v0.1.0-bringup)，
+> 含补丁、构建/刷写脚本、真机验证过的 prebuilt payload）。
+> 本文档只记录过程与实验细节。
+
 > 目标：先在 QEMU riscv32 上把 StarryOS 跑进 shell，再上 ESP32-S31。
 > 状态（2026-12-10）：**riscv32 内核已在 QEMU 上跑通 BusyBox 交互 shell**；
 > **ESP32-S31 真机已启动内核、挂载 ext2 根文件系统、跑通用户态 write/exit，并有 RGB 心跳稳定性测试**。
