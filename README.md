@@ -53,6 +53,8 @@
   [完整启动日志](stage2-riscv32/logs/board-boot-20261210.log)、
   [shell 交互日志](stage2-riscv32/logs/board-shell-20261210.log)、
   [RGB 心跳日志](stage2-riscv32/logs/board-rgb-heartbeat-20261210.log)、
+  [最终验收日志（含 cd + 重定向）](stage2-riscv32/logs/board-acceptance-20261211.log)、
+  [干净构建产物验收日志](stage2-riscv32/logs/board-acceptance-final-20261211.log)、
   [串口连接说明](stage2-riscv32/board-connect.md)。
 - **已修复（2026-12-11）**：`cd` 进入挂载点后重定向/执行外部命令触发的
   `Arc<Mountpoint>` 析构 panic。根因不是 VFS，而是 ESP32-S31 的两段空闲内存：
@@ -63,6 +65,17 @@
 - 当前板子跑的就是 BusyBox shell 镜像，串口是 COM10/115200；
   SSH 需要网络驱动 + `net-ng` + sshd，尚未启用。原厂 Linux 整片备份可随时回退。
 - 相关提交：`b52c28a`（真机启动）、`8f1c827`（RGB 心跳）、`691d5f4`（启动日志与串口指南）。
+
+## 阶段二最终验收（2026-12-11）
+
+按老师口径（上板启动 + 命令行可用）完成验收，串口日志已归档：
+
+- [board-acceptance-20261211.log](stage2-riscv32/logs/board-acceptance-20261211.log)：
+  `cd /tmp` → `echo hi > /tmp/x` → `ls` → `cat /tmp/x`（hi）→ `uname -a` → `ps`
+  → `free` → `cd /dev` → `ls` 全部正常，RGB 心跳持续，无 panic。
+- [board-acceptance-final-20261211.log](stage2-riscv32/logs/board-acceptance-final-20261211.log)：
+  用可复现仓库 [`v0.1.1-bringup`](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/tree/v0.1.1-bringup)
+  的干净构建产物刷入后的同口径验收。
 
 ## 硬件
 

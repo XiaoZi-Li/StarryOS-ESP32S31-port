@@ -11,6 +11,9 @@
 > **ESP32-S31 真机已启动内核、挂载 ext2 根文件系统、跑通用户态 write/exit，并有 RGB 心跳稳定性测试**。
 > 板子当前通过 **USB-UART 串口**（COM10，115200）连接，启动横幅与完整日志见
 > [board-connect.md](board-connect.md) 和 [logs/board-boot-20261210.log](logs/board-boot-20261210.log)。
+> 阶段二最终验收（2026-12-11，含 `cd` + 重定向）：
+> [logs/board-acceptance-20261211.log](logs/board-acceptance-20261211.log)、
+> 干净构建产物验收：[logs/board-acceptance-final-20261211.log](logs/board-acceptance-final-20261211.log)。
 > SSH 需要网络驱动 + 协议栈 + sshd，尚未启用。
 > 真机 BusyBox 动态 shell 的挂载点清零问题已于 2026-12-11 定位并修复
 > （根因是第二段空闲内存加入 slab 堆后提前复用活动块），见实验 09。
