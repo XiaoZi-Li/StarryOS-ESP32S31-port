@@ -111,6 +111,7 @@ optional = true
 > 第七次实验（2026-12-10）：riscv32 内核启动到用户态，全部踩坑与修复见 [experiment-07-boot-to-userspace.md](experiment-07-boot-to-userspace.md)。
 > 第八次实验（2026-12-10）：ESP32-S31 真机启动、载荷格式、CLIC 与 S31 I-cache 同步，见 [experiment-08-board-bringup.md](experiment-08-board-bringup.md)。
 > 第九次实验（2026-12-11）：`cd` 进挂载点后析构 panic 的根因（多段空闲内存导致堆块提前复用）与修复，见 [experiment-09-mountpoint-uaf.md](experiment-09-mountpoint-uaf.md)。
+> 第十次实验（2026-12-11）：SMP 前半程——2 hart 的 OpenSBI、无射频最小 loader、hart 0 进 warm boot 并停在 HSM，见 [experiment-10-smp-hart0.md](experiment-10-smp-hart0.md)。
 > 连接板子与启动日志：[board-connect.md](board-connect.md)、[logs/board-boot-20261210.log](logs/board-boot-20261210.log)。
 
 1. 给工具链装 target：

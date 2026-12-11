@@ -1,0 +1,135 @@
+diff --git a/opensbi/platform/esp32s31/platform.c b/opensbi/platform/esp32s31/platform.c
+index f4701ca..ee299a5 100644
+--- a/opensbi/platform/esp32s31/platform.c
++++ b/opensbi/platform/esp32s31/platform.c
+@@ -47,6 +47,14 @@
+ /* The two PMP regions of the root domain: 128 KiB code, 64 KiB data. */
+ #define ESP32S31_FW_SIZE		0x00030000UL
+ 
++/*
++ * The loader waits here for the warm boot entry: hart 0 cannot enter OpenSBI
++ * before the cold boot hart has initialized the scratch space of all harts.
++ * The word lives at the top of the SRAM pool that the loader reserves.
++ */
++#define ESP32S31_SMP_HANDOFF_ADDR	0x2f04ff00UL
++#define ESP32S31_SMP_HANDOFF_MAGIC	0x534d5031UL	/* "SMP1" */
++
+ /* The TEE mode and APM registers: a domain region keeps them M-mode only. */
+ #define ESP32S31_TEE_APM_BASE		0x20504000UL
+ #define ESP32S31_TEE_APM_SIZE		0x1000UL
+@@ -233,8 +241,16 @@ static struct sbi_system_reset_device esp32s31_reset = {
+ 
+ static int esp32s31_early_init(bool cold_boot)
+ {
+-	esp32s31_apm_init();
+-	esp32s31_pma_init();
++	/*
++	 * The APM registers are global: rewriting them while the cold boot hart
++	 * fetches instructions from the firmware region makes that hart read
++	 * zeros (a blocked APM access returns 0, with no bus error).  A hart
++	 * that joins later keeps the APM and the PMA it booted with.
++	 */
++	if (cold_boot) {
++		esp32s31_apm_init();
++		esp32s31_pma_init();
++	}
+ 
+ 	if (!cold_boot)
+ 		return 0;
+@@ -257,14 +273,36 @@ static int esp32s31_early_init(bool cold_boot)
+ 					    SBI_DOMAIN_MEMREGION_M_WRITABLE);
+ }
+ 
++/* Published after the cold boot hart has created the scratch of all harts. */
++struct esp32s31_smp_handoff {
++	volatile u32 magic;
++	volatile u32 warm_entry;
++	volatile u32 boot_hartid;
++	volatile u32 reserved;
++};
++
++static void esp32s31_publish_smp_handoff(void);
++
+ static int esp32s31_final_init(bool cold_boot)
+ {
+-	if (!cold_boot)
++	struct esp32s31_smp_handoff *handoff =
++		(struct esp32s31_smp_handoff *)ESP32S31_SMP_HANDOFF_ADDR;
++
++	if (!cold_boot) {
++		sbi_printf("esp32s31: hart %u entered the warm boot path\n",
++			   current_hartid());
+ 		return 0;
++	}
+ 
+ 	/* sbi_hart_switch_mode() keeps SPIE: set it, so Linux gets SIE = 1. */
+ 	csr_set(CSR_MSTATUS, MSTATUS_SPIE);
+ 
++	handoff->warm_entry = sbi_scratch_thishart_ptr()->warmboot_addr;
++	handoff->boot_hartid = current_hartid();
++	handoff->reserved = 0;
++	__smp_store_release(&handoff->magic, ESP32S31_SMP_HANDOFF_MAGIC);
++	esp32s31_publish_smp_handoff();
++
+ 	return 0;
+ }
+ 
+@@ -452,6 +490,27 @@ static void esp32s31_cache_sync(unsigned long map, unsigned long op,
+ 	atomic_raw_xchg_ulong(ESP32S31_CACHE_LOCK, 0);
+ }
+ 
++/*
++ * Flush the data cache of the cold boot hart before hart 0 joins.  The two
++ * harts do not share the data cache, so the warm boot path would never see
++ * coldboot_done and the hand-off word.  A size of 0 means the whole cache;
++ * the engine can lose part of a range, so the operation runs twice.
++ */
++static void esp32s31_publish_smp_handoff(void)
++{
++	int pass;
++
++	reg_write(ESP32S31_CACHE_SYNC_MAP, ESP32S31_CACHE_MAP_L1_DCACHE);
++	reg_write(ESP32S31_CACHE_SYNC_ADDR, 0);
++	reg_write(ESP32S31_CACHE_SYNC_SIZE, 0);
++	for (pass = 0; pass < 2; pass++) {
++		reg_write(ESP32S31_CACHE_SYNC_CTRL, ESP32S31_CACHE_WRITEBACK);
++		while (!(reg_read(ESP32S31_CACHE_SYNC_CTRL) &
++			 ESP32S31_CACHE_SYNC_DONE))
++			;
++	}
++}
++
+ /* D-cache op, then I-cache op of this hart (fence.i does not invalidate). */
+ static const struct {
+ 	unsigned long dcache_op;
+@@ -507,17 +566,26 @@ const struct sbi_platform_operations platform_ops = {
+ 	.vendor_ext_provider = esp32s31_vendor_ext,
+ };
+ 
+-/* Hart 0 runs the ESP-IDF firmware in M-mode; OpenSBI controls hart 1 only. */
+-static const u32 esp32s31_hart_index2id[] = { 1 };
++/*
++ * Hart 1 is the boot hart (the loader starts it first and it wins the
++ * coldboot lottery); hart 0 is the secondary core, once the loader stops
++ * parking it in the ESP-IDF firmware.
++ */
++static const u32 esp32s31_hart_index2id[] = { 1, 0 };
+ 
+ const struct sbi_platform platform = {
+ 	.opensbi_version = OPENSBI_VERSION,
+ 	.platform_version = SBI_PLATFORM_VERSION(0x0, 0x01),
+ 	.name = "ESP32-S31",
+ 	.features = SBI_PLATFORM_DEFAULT_FEATURES,
+-	.hart_count = 1,
++	.hart_count = 2,
+ 	.hart_index2id = esp32s31_hart_index2id,
+ 	.hart_stack_size = SBI_PLATFORM_DEFAULT_HART_STACK_SIZE,
+-	.heap_size = SBI_PLATFORM_DEFAULT_HEAP_SIZE(1),
++	/*
++	 * Code+BSS+per-hart stacks+heap must fit in the 0x30000-byte firmware
++	 * window (the last word belongs to APM region 2). Two harts already
++	 * cost 0x4000 of stacks, so the heap keeps its one-hart 0x8000 size.
++	 */
++	.heap_size = 0x8000,
+ 	.platform_ops_addr = (unsigned long)&platform_ops,
+ };
