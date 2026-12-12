@@ -70,7 +70,10 @@ fn hartid() -> usize {
 
 #[inline]
 fn clic_base() -> usize {
-    phys_to_virt(pa!(CLIC_PADDR + hartid() * 0x1_0000)).as_usize() + CLIC_CTRL_OFFSET
+    // Logical CPU 0 is hart 1, whose S-mode CLIC window is the low one; the
+    // other hart sits at +0x10000.
+    phys_to_virt(pa!(CLIC_PADDR + axplat::percpu::this_cpu_id() * 0x1_0000)).as_usize()
+        + CLIC_CTRL_OFFSET
 }
 
 fn clic_readb(id: usize, byte_off: usize) -> u8 {

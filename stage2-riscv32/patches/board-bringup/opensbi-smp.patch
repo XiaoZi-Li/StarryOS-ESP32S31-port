@@ -1,5 +1,5 @@
 diff --git a/opensbi/platform/esp32s31/platform.c b/opensbi/platform/esp32s31/platform.c
-index f4701ca..f68fd80 100644
+index f4701ca..23b3bc8 100644
 --- a/opensbi/platform/esp32s31/platform.c
 +++ b/opensbi/platform/esp32s31/platform.c
 @@ -8,6 +8,8 @@
@@ -11,7 +11,7 @@ index f4701ca..f68fd80 100644
  #include <sbi/sbi_ipi.h>
  #include <sbi/sbi_platform.h>
  #include <sbi/sbi_scratch.h>
-@@ -47,6 +49,23 @@
+@@ -47,6 +49,25 @@
  /* The two PMP regions of the root domain: 128 KiB code, 64 KiB data. */
  #define ESP32S31_FW_SIZE		0x00030000UL
  
@@ -24,18 +24,20 @@ index f4701ca..f68fd80 100644
 +#define ESP32S31_SMP_HANDOFF_MAGIC	0x534d5031UL	/* "SMP1" */
 +
 +/*
-+ * The CLIC has one block per hart, 0x10000 apart, and the boot hart (1) owns
-+ * the low one: the timer and the S-mode window at 0x10a00000 are measured
-+ * there.  M-mode software interrupts are CLIC input 3 (mcause 3 = IRQ_M_SOFT).
++ * The CLIC has one block per hart, 0x10000 apart, and hart 1 (the boot hart,
++ * the one the rest of this file was written for) owns the low one: the timer
++ * input and the S-mode window at 0x10a00000 are measured there.  M-mode
++ * software interrupts are CLIC input 3 (mcause 3 = IRQ_M_SOFT).
 + */
-+#define ESP32S31_CLIC_BLOCK(hartid)	(0x10800000UL + 0x10000UL * (hartid))
++#define ESP32S31_CLIC_BLOCK(hartid)	(0x10800000UL + \
++					 (1UL - (hartid)) * 0x10000UL)
 +#define ESP32S31_CLIC_INT_OFF		0x1000UL
 +#define ESP32S31_CLIC_IPI_ID		3
 +
  /* The TEE mode and APM registers: a domain region keeps them M-mode only. */
  #define ESP32S31_TEE_APM_BASE		0x20504000UL
  #define ESP32S31_TEE_APM_SIZE		0x1000UL
-@@ -231,16 +250,28 @@ static struct sbi_system_reset_device esp32s31_reset = {
+@@ -231,16 +252,28 @@ static struct sbi_system_reset_device esp32s31_reset = {
  	.system_reset = esp32s31_system_reset,
  };
  
@@ -66,7 +68,7 @@ index f4701ca..f68fd80 100644
  
  	/* HP_APM puts the last word below region 2 into region 2: DMA can write it. */
  	if (sbi_scratch_thishart_ptr()->fw_size > ESP32S31_FW_SIZE - 4) {
-@@ -257,14 +288,36 @@ static int esp32s31_early_init(bool cold_boot)
+@@ -257,14 +290,36 @@ static int esp32s31_early_init(bool cold_boot)
  					    SBI_DOMAIN_MEMREGION_M_WRITABLE);
  }
  
@@ -104,7 +106,7 @@ index f4701ca..f68fd80 100644
  	return 0;
  }
  
-@@ -356,23 +409,27 @@ static struct sbi_timer_device esp32s31_timer = {
+@@ -356,23 +411,27 @@ static struct sbi_timer_device esp32s31_timer = {
  void sbi_timer_plat_sirq_set(void)
  {
  	/* ATTR and CTL are configuration.  An interrupt only sets IP. */
@@ -136,7 +138,7 @@ index f4701ca..f68fd80 100644
  }
  
  /* Set up one local input at the maximum level, and enable it. */
-@@ -452,6 +509,84 @@ static void esp32s31_cache_sync(unsigned long map, unsigned long op,
+@@ -452,6 +511,84 @@ static void esp32s31_cache_sync(unsigned long map, unsigned long op,
  	atomic_raw_xchg_ulong(ESP32S31_CACHE_LOCK, 0);
  }
  
@@ -221,7 +223,7 @@ index f4701ca..f68fd80 100644
  /* D-cache op, then I-cache op of this hart (fence.i does not invalidate). */
  static const struct {
  	unsigned long dcache_op;
-@@ -507,17 +642,26 @@ const struct sbi_platform_operations platform_ops = {
+@@ -507,17 +644,26 @@ const struct sbi_platform_operations platform_ops = {
  	.vendor_ext_provider = esp32s31_vendor_ext,
  };
  

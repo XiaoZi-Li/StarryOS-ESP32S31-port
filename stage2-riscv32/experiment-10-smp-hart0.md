@@ -198,16 +198,35 @@ IP/IE 会让**发起方**卡死在 SBI ecall 里不返回（主核停在 `hart_s
 
 至此内核有了可用的跨核中断通道。
 
-### 仍未打通：用户态 init 停住
+### 仍未打通：用户态 init 停住（且只在无射频 loader 下复现）
 
-`smp = 2`、secondary 初始化完成、进入用户态都正常，但 init 进程的第一条输出
-（单核时是 `Welcome to Starry OS...` 和提示符）没有出现。怀疑是跨核数据可见性：
-两颗 hart 的 D-cache 不共享，而内核的锁/数据通路默认缓存一致（ambient AMO 可能
-是相干的，所以启动计数能过，但普通 load/store 的数据会读到旧行）。
+`smp = 2`、secondary 初始化完成、进入用户态都正常，但 init 的第一条输出
+（单核时是 `Welcome to Starry OS...` 和提示符）没有出现，心跳也停在这一次。
+今天的隔离结论（每一步都上板验证）：
 
-下一步：在 init 路径上加打点定位卡住的系统调用；然后决定是给关键共享数据加
-cache 维护（PSRAM 的 cache-bypass 别名 `+0x7000_0000`），还是把内核改成
-uncached 数据访问的配置。
+| 变量 | 结果 |
+|---|---|
+| 厂商 loader + 当前 OpenSBI + 单核 payload | **正常进 shell**（Welcome、`/ #`、心跳持续） |
+| 最小 loader + 当前 OpenSBI + 单核 payload | 停在进入用户态后（心跳 0） |
+| 最小 loader，hart 0 不进 OpenSBI（停在 wfi） | 仍停 |
+| 最小 loader，延迟 1.5 s 再起 hart 1 | 仍停 |
+| 内核平台包回退到改动前（单核、旧 irq.rs） | 仍停 |
+| 非 SMP feature 构建 | 仍停 |
+
+即：**问题既不在 OpenSBI，也不在 hart 0 进 OpenSBI，也不在内核 SMP 改动**，
+而是最小 loader 少了厂商 loader 的某项初始化。线索：用户 init 的入口是
+`ip=0x406ab78`，即用户态代码从 **flash XIP** 执行，所以首位嫌疑是 loader
+阶段对 flash/cache 的初始化差异（厂商 loader 走 IDF 完整初始化 + 射频的
+`shm_flash_share_cache()`；最小 loader 只做了镜像拷贝与 PSRAM 初始化）。
+
+顺带修正的两处（已入库）：
+- CLIC 每 hart 地址映射：hart 1 占低位块（M `0x10800000`、S `0x10A00000`），
+  hart 0 在 `+0x10000`。之前写反，导致 S-mode 定时器中断被注入到另一颗 hart。
+- 跨核 IPI：CLIC 直写不可用，改用 HP_SYS `CPU_INT_FROM_CPU_0`（source 65）。
+
+下一步：在最小 loader 里二分补回初始化（PSRAM heap、board init、flash/缓存
+相关），或以 flash XIP 访问为线索直接对比两边 IDF 的 sdkconfig 差异。
+板子当前恢复为“可用配置”（厂商 loader + 2-hart OpenSBI + 单核 payload）。
 
 ## 八、复现
 
