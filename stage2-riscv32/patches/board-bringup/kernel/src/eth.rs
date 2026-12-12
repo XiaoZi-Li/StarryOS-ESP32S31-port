@@ -1,23 +1,24 @@
 //! ESP32-S31 gigabit Ethernet: DesignWare GMAC 3.70a + YT8531 RGMII PHY.
 //!
-//! Stage-3 data path. The driver brings the MAC and the DMA engine up, runs a
-//! loopback self-test of the descriptor rings, then uses the real link:
-//!
-//! 1. a DHCP DISCOVER goes out every few seconds;
-//! 2. the RX ring is polled and every frame is decoded.
-//!
-//! A completed TX descriptor and a received DHCP reply prove both DMA
-//! directions. Descriptors and frame buffers come from the internal-SRAM DMA
-//! pool (see [`crate::dma`]), so no cache maintenance is needed.
+//! The RX interrupt wakes the network worker. Only the
+//! network stack drains the ring after the initial MAC loopback test.
+//! Descriptors and buffers live in the coherent SRAM pool in [`crate::dma`].
 //!
 //! The S31 register map and startup sequence follow ESP-IDF's emac_ll.h,
 //! emac_hal.h and emac_hal.c. Board wiring follows esp32s31_coreboard1.dts.
 
+use core::future::poll_fn;
+use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use core::task::{Poll, Waker};
 use core::time::Duration;
 
+use axconfig::devices::EMAC_IRQ;
 use axhal::mem::{pa, phys_to_virt};
+use axsync::spin::SpinNoIrq;
+use axtask::future::{block_on, timeout};
 
 use crate::dma;
+use crate::dma::dma_fence;
 
 // ---------------------------------------------------------------------------
 // Register map
@@ -48,6 +49,11 @@ const DMA_RX_WATCHDOG: usize = EMAC_BASE + 0x1024;
 const DMA_CUR_TX_BUF_ADDR: usize = EMAC_BASE + 0x1050;
 const DMA_CUR_RX_BUF_ADDR: usize = EMAC_BASE + 0x1054;
 const DMA_HW_FEATURE: usize = EMAC_BASE + 0x1058;
+
+// S31 GMAC: RI and NIS have matching bit positions in status and enable.
+const DMA_RX_COMPLETE: u32 = 1 << 6;
+const DMA_NORMAL_SUMMARY: u32 = 1 << 16;
+const DMA_LINE_INTR: u32 = 1 << 26;
 
 const CNNT_BASE: usize = 0x2035_9000;
 const CNNT_HP_EMAC_CTRL: usize = CNNT_BASE + 0x3c;
@@ -144,17 +150,15 @@ const TDES0_TCH: u32 = 1 << 20;
 /// Enhanced RX descriptor: second address chained (RDES3 = next descriptor).
 const ERDES1_SAC: u32 = 1 << 14;
 
-const RX_DESCS: usize = 16;
-const TX_DESCS: usize = 8;
-const BUF_SIZE: usize = 1536;
+pub(crate) const RX_DESCS: usize = 16;
+pub(crate) const TX_DESCS: usize = 8;
+pub(crate) const BUF_SIZE: usize = 1536;
 /// ESP32-S31 enhanced descriptors contain eight 32-bit words.
 const DESC_SIZE: usize = 32;
 
 /// Locally administered address; the chip has no MAC in efuse we can rely on.
 const MAC_ADDR: [u8; 6] = [0x02, 0x53, 0x31, 0x00, 0x00, 0x01];
 
-const ETH_TYPE_IPV4: u16 = 0x0800;
-const ETH_TYPE_ARP: u16 = 0x0806;
 const ETH_TYPE_TEST: u16 = 0x88b5;
 
 // ---------------------------------------------------------------------------
@@ -180,10 +184,66 @@ fn log(msg: &str) {
     axhal::console::write_bytes(msg.as_bytes());
 }
 
-// Order SRAM data, descriptor ownership and MMIO, including device I/O.
-#[inline]
-fn dma_fence() {
-    unsafe { core::arch::asm!("fence iorw, iorw", options(nostack)) }
+static RX_IRQ_COUNT: AtomicUsize = AtomicUsize::new(0);
+static RX_PENDING: AtomicBool = AtomicBool::new(false);
+// Only one consumer waits at a time (boot loopback, then the network worker).
+static RX_WAIT: SpinNoIrq<Option<Waker>> = SpinNoIrq::new(None);
+
+fn handle_rx_irq() {
+    let status = rd(DMA_STATUS);
+    // The DMA has a write-one-to-clear status register. In-band RGMII
+    // link changes have a separate read-to-clear latch in the MAC.
+    wr(DMA_STATUS, status);
+    if status & DMA_LINE_INTR != 0 {
+        let _ = rd(GMAC_RGSMIIIS);
+    }
+    dma_fence();
+    if status & DMA_RX_COMPLETE != 0 {
+        RX_IRQ_COUNT.fetch_add(1, Ordering::Relaxed);
+        if !RX_PENDING.swap(true, Ordering::Release) {
+            let waiter = RX_WAIT.lock().take();
+            if let Some(waker) = waiter {
+                waker.wake();
+            }
+        }
+    }
+}
+
+/// Install the level-triggered handler after DMA startup, before loopback.
+pub fn enable_rx_irq() -> Option<usize> {
+    let _guard = kernel_guard::NoPreemptIrqSave::new();
+    if !axhal::irq::register(EMAC_IRQ, handle_rx_irq) {
+        return None;
+    }
+    wr(DMA_INTR_ENA, DMA_RX_COMPLETE | DMA_NORMAL_SUMMARY);
+    dma_fence();
+    Some(EMAC_IRQ)
+}
+
+/// Number of observed DMA RX-complete interrupts, including loopback.
+pub fn rx_irq_count() -> usize {
+    RX_IRQ_COUNT.load(Ordering::Relaxed)
+}
+
+/// Wait for a receive notification or the next network timer deadline.
+/// A completion between the worker's last poll and its wait stays pending.
+pub fn wait_rx(duration: Duration) {
+    if RX_PENDING.swap(false, Ordering::Acquire) {
+        return;
+    }
+    let ready = poll_fn(|cx| {
+        // Serialize registration against the handler and recheck the flag
+        // before parking. Keep the worker wake outside the critical section.
+        let mut slot = RX_WAIT.lock();
+        if RX_PENDING.swap(false, Ordering::Acquire) {
+            return Poll::Ready(());
+        }
+        *slot = Some(cx.waker().clone());
+        Poll::Pending
+    });
+    let _ = block_on(timeout(Some(duration), ready));
+    let stale = RX_WAIT.lock().take();
+    drop(stale);
 }
 
 #[inline]
@@ -385,28 +445,35 @@ fn find_phy() -> Option<u32> {
     None
 }
 
-/// YT8531 quirks: autoneg off after reset, and the RGMII delays that
-/// `phy-mode = "rgmii-id"` asks for.
-fn yt8531_patch(addr: u32) {
-    if let Ok(mut bmcr) = mdio_read(addr, 0) {
-        bmcr |= 1 << 12; // autoneg enable
-        bmcr &= !(1 << 9); // restart later
-        let _ = mdio_write(addr, 0, bmcr);
-    }
-    if let Ok(mut v) = phy_ext_read(addr, 0xa001) {
-        v |= 1 << 8; // RX clock delay
-        let _ = phy_ext_write(addr, 0xa001, v);
-    }
-    if let Ok(mut v) = phy_ext_read(addr, 0xa003) {
-        v = (v & !0x00ff) | (13 << 4) | 13; // TX delays at 10/100 and 1000 Mbps
-        let _ = phy_ext_write(addr, 0xa003, v);
-    }
-}
+/// Match the CoreBoard-1 Linux motorcomm driver's default RGMII-ID timing.
+fn yt8531_start(addr: u32) -> Result<(), ()> {
+    const CHIP_CONFIG: u16 = 0xa001;
+    const RGMII_CONFIG: u16 = 0xa003;
+    const EXTRA_RX_DELAY: u16 = 1 << 8;
+    const DELAY_MASK: u16 = (0xf << 10) | 0xf;
+    const DELAYS: u16 = (13 << 10) | 13;
 
-fn phy_start_autoneg(addr: u32) {
-    let _ = mdio_write(addr, 4, 0x01e1); // 10/100 full and half
-    let _ = mdio_write(addr, 9, 0x0200); // 1000BASE-T full duplex
-    let _ = mdio_write(addr, 0, 0x1300); // autoneg enable + restart
+    let bmcr = mdio_read(addr, 0)?;
+    mdio_write(addr, 0, (bmcr | (1 << 12)) & !(1 << 9))?;
+
+    // RX and gigabit TX each need 13 x 150 ps. Disable the additive 1.9 ns
+    // RX delay and preserve the separate 10/100 TX field in bits 7:4.
+    let chip = phy_ext_read(addr, CHIP_CONFIG)?;
+    let rgmii = phy_ext_read(addr, RGMII_CONFIG)?;
+    phy_ext_write(addr, CHIP_CONFIG, chip & !EXTRA_RX_DELAY)?;
+    phy_ext_write(addr, RGMII_CONFIG, (rgmii & !DELAY_MASK) | DELAYS)?;
+    let chip_after = phy_ext_read(addr, CHIP_CONFIG)?;
+    let rgmii_after = phy_ext_read(addr, RGMII_CONFIG)?;
+    log(&alloc::format!(
+        "[s31-eth] YT8531 RGMII-ID A001={chip:04x}->{chip_after:04x} A003={rgmii:04x}->{rgmii_after:04x}\r\n"
+    ));
+    if chip_after & EXTRA_RX_DELAY != 0 || rgmii_after & DELAY_MASK != DELAYS {
+        return Err(());
+    }
+
+    mdio_write(addr, 4, 0x01e1)?; // 10/100 full and half
+    mdio_write(addr, 9, 0x0200)?; // 1000BASE-T full duplex
+    mdio_write(addr, 0, 0x1300) // autoneg enable + restart
 }
 
 /// YT8531 PHY-specific status (0x11) reports the negotiated mode.
@@ -432,8 +499,7 @@ fn phy_link(addr: u32) -> (bool, u32, bool) {
 // Driver
 // ---------------------------------------------------------------------------
 
-/// Polled DWMAC driver: the descriptor rings live in internal SRAM, so no
-/// cache maintenance is involved.
+/// S31 DWMAC with interrupt-driven receive and synchronous transmit.
 pub struct Eth {
     rx_base: usize,
     tx_base: usize,
@@ -459,6 +525,10 @@ pub struct Eth {
 impl Eth {
     /// Powers the MAC up and brings the link and the DMA engine online.
     pub fn new() -> Option<Eth> {
+        match dma::cache_selftest() {
+            Ok(()) => log("[s31-dma] PSRAM cache OK: wback + inv, wback_inv, 64-byte readback\r\n"),
+            Err(err) => log(&alloc::format!("[s31-dma] PSRAM cache FAILED: {err:?}\r\n")),
+        }
         log("[s31-eth] GMAC 3.70a: clock, RGMII pads and PHY reset\r\n");
         clock_init();
         rgmii_init();
@@ -472,10 +542,12 @@ impl Eth {
         phy_reset();
 
         let phy_addr = find_phy()?;
-        let _ = mdio_write(phy_addr, 0, 0x8000); // PHY soft reset
+        mdio_write(phy_addr, 0, 0x8000).ok()?; // PHY soft reset
         axtask::sleep(Duration::from_millis(100));
-        yt8531_patch(phy_addr);
-        phy_start_autoneg(phy_addr);
+        if yt8531_start(phy_addr).is_err() {
+            log("[s31-eth] YT8531 MDIO or delay readback failed\r\n");
+            return None;
+        }
         log("[s31-eth] autoneg started, waiting for the link...\r\n");
 
         let mut link = (false, 0u32, false);
@@ -522,29 +594,27 @@ impl Eth {
             rx_errors: 0,
         };
 
-        if !eth.alloc_rings() {
-            log("[s31-eth] out of DMA memory in the SRAM pool\r\n");
-            return None;
-        }
         // Software reset affects both blocks. Configure everything with the
         // engines stopped, including the negotiated RGMII reference clock.
         Self::reset()?;
         eth.mac_init();
         Self::dma_init()?;
         eth.apply_link();
+        if !eth.alloc_rings() {
+            log("[s31-eth] out of DMA memory in the SRAM pool\r\n");
+            return None;
+        }
         eth.start();
         Some(eth)
     }
 
     fn alloc_rings(&mut self) -> bool {
-        let Some(rings) = dma::alloc_coherent(RX_DESCS * DESC_SIZE + TX_DESCS * DESC_SIZE, 64)
-        else {
-            return false;
-        };
-        let Some(rx_buf) = dma::alloc_coherent(RX_DESCS * BUF_SIZE, 64) else {
-            return false;
-        };
-        let Some(tx_buf) = dma::alloc_coherent(TX_DESCS * BUF_SIZE, 64) else {
+        // Reserve the whole DMA layout in one operation. A failed probe
+        // must not consume just the descriptors or one of the two queues.
+        const RX_OFFSET: usize = (RX_DESCS + TX_DESCS) * DESC_SIZE;
+        const TX_OFFSET: usize = RX_OFFSET + RX_DESCS * BUF_SIZE;
+        const TOTAL: usize = TX_OFFSET + TX_DESCS * BUF_SIZE;
+        let Some(rings) = dma::alloc_coherent(TOTAL, dma::CACHE_LINE_SIZE) else {
             return false;
         };
 
@@ -552,16 +622,16 @@ impl Eth {
         self.tx_base = rings.vaddr + RX_DESCS * DESC_SIZE;
         self.rx_ring_paddr = rings.paddr;
         self.tx_ring_paddr = rings.paddr + RX_DESCS * DESC_SIZE;
-        self.rx_buf_paddr = rx_buf.paddr;
-        self.rx_buf_vaddr = rx_buf.vaddr;
-        self.tx_buf_paddr = tx_buf.paddr;
-        self.tx_buf_vaddr = tx_buf.vaddr;
+        self.rx_buf_paddr = rings.paddr + RX_OFFSET;
+        self.rx_buf_vaddr = rings.vaddr + RX_OFFSET;
+        self.tx_buf_paddr = rings.paddr + TX_OFFSET;
+        self.tx_buf_vaddr = rings.vaddr + TX_OFFSET;
 
         log(&alloc::format!(
             "[s31-eth] DMA rings in SRAM: rx=0x{:08x} tx=0x{:08x} size={} KiB\r\n",
             rings.paddr,
             rings.paddr + RX_DESCS * DESC_SIZE,
-            (rings.size + rx_buf.size + tx_buf.size) / 1024
+            rings.size / 1024
         ));
         true
     }
@@ -643,7 +713,7 @@ impl Eth {
         wr(DMA_RCV_BASE_ADDR, self.rx_ring_paddr as u32);
         wr(DMA_TX_BASE_ADDR, self.tx_ring_paddr as u32);
         wr(DMA_RX_WATCHDOG, 0);
-        wr(DMA_INTR_ENA, 0); // Polled driver
+        wr(DMA_INTR_ENA, 0); // Arm RX once the local handler is registered.
         wr(DMA_STATUS, u32::MAX);
 
         // emac_hal_start: starting TX DMA before MAC TE can hang the MAC.
@@ -710,13 +780,23 @@ impl Eth {
         }
     }
 
+    /// Whether the next descriptor is available for a transmission.
+    pub fn can_transmit(&self) -> bool {
+        dget(self.tx_base, self.tx_head, 0) & DES0_OWN == 0
+    }
+
+    /// Whether at least one completed descriptor is ready to drain.
+    pub fn can_receive(&self) -> bool {
+        dget(self.rx_base, self.rx_cur, 0) & DES0_OWN == 0
+    }
+
     /// Fills the next TX descriptor and rings the doorbell.
     fn start_tx(&mut self, frame: &[u8]) -> Option<usize> {
         if frame.is_empty() || frame.len() > BUF_SIZE {
             return None;
         }
         let i = self.tx_head;
-        if dget(self.tx_base, i, 0) & DES0_OWN != 0 {
+        if !self.can_transmit() {
             self.tx_errors += 1;
             return None;
         }
@@ -825,6 +905,7 @@ impl Eth {
         }
 
         let ctrl = rd(GMAC_CONTROL);
+        let irqs_before = rx_irq_count();
         wr(GMAC_CONTROL, ctrl | MAC_LM | MAC_DM);
         let sent = self.send_frame(&frame);
         let mut buf = [0u8; BUF_SIZE];
@@ -834,9 +915,14 @@ impl Eth {
                 matched = true;
                 break;
             }
-            axtask::sleep(Duration::from_millis(1));
+            wait_rx(Duration::from_millis(1));
         }
         wr(GMAC_CONTROL, ctrl);
+        log(&alloc::format!(
+            "[s31-eth] RX IRQ {EMAC_IRQ}: enabled=0x{:08x} completions={}\r\n",
+            rd(DMA_INTR_ENA),
+            rx_irq_count().wrapping_sub(irqs_before)
+        ));
         if sent && matched {
             log("[s31-eth] loopback OK: 64 bytes, full frame matches\r\n");
             true
@@ -849,225 +935,4 @@ impl Eth {
             false
         }
     }
-}
-
-// ---------------------------------------------------------------------------
-// A DHCP DISCOVER, so that the link answers without any IP configuration
-// ---------------------------------------------------------------------------
-
-fn ipv4_checksum(data: &[u8]) -> u16 {
-    let mut sum = 0u32;
-    let mut i = 0;
-    while i + 1 < data.len() {
-        sum += u16::from_be_bytes([data[i], data[i + 1]]) as u32;
-        i += 2;
-    }
-    if i < data.len() {
-        sum += (data[i] as u32) << 8;
-    }
-    while sum >> 16 != 0 {
-        sum = (sum & 0xffff) + (sum >> 16);
-    }
-    !(sum as u16)
-}
-
-fn build_dhcp_discover(mac: [u8; 6], xid: u32, out: &mut [u8]) -> usize {
-    out[..320].fill(0);
-    out[..6].fill(0xff);
-    out[6..12].copy_from_slice(&mac);
-    out[12..14].copy_from_slice(&ETH_TYPE_IPV4.to_be_bytes());
-
-    // IPv4 header.
-    let ip = 14;
-    out[ip] = 0x45;
-    out[ip + 1] = 0;
-    let total = (20 + 8 + 259) as u16;
-    out[ip + 2..ip + 4].copy_from_slice(&total.to_be_bytes());
-    out[ip + 4..ip + 6].copy_from_slice(&xid.to_be_bytes()[2..]);
-    out[ip + 6..ip + 8].copy_from_slice(&0u16.to_be_bytes());
-    out[ip + 8] = 64; // ttl
-    out[ip + 9] = 17; // udp
-    // src 0.0.0.0, dst 255.255.255.255
-    out[ip + 16..ip + 20].fill(0xff);
-    let csum = ipv4_checksum(&out[ip..ip + 20]);
-    out[ip + 10..ip + 12].copy_from_slice(&csum.to_be_bytes());
-
-    // UDP header: 68 -> 67, checksum 0 is legal for IPv4.
-    let udp = ip + 20;
-    out[udp..udp + 2].copy_from_slice(&68u16.to_be_bytes());
-    out[udp + 2..udp + 4].copy_from_slice(&67u16.to_be_bytes());
-    out[udp + 4..udp + 6].copy_from_slice(&(8u16 + 259).to_be_bytes());
-
-    // BOOTP fixed part.
-    let dh = udp + 8;
-    out[dh] = 1; // BOOTREQUEST
-    out[dh + 1] = 1; // Ethernet
-    out[dh + 2] = 6; // address length
-    out[dh + 4..dh + 8].copy_from_slice(&xid.to_be_bytes());
-    out[dh + 10..dh + 12].copy_from_slice(&0x8000u16.to_be_bytes()); // broadcast
-    out[dh + 28..dh + 34].copy_from_slice(&mac);
-    out[dh + 236..dh + 240].copy_from_slice(&[0x63, 0x82, 0x53, 0x63]);
-
-    // Options: message type = DISCOVER, client id, parameter request list.
-    let mut o = dh + 240;
-    out[o..o + 3].copy_from_slice(&[53, 1, 1]);
-    o += 3;
-    out[o..o + 9].copy_from_slice(&[61, 7, 1, mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]]);
-    o += 9;
-    out[o..o + 6].copy_from_slice(&[55, 4, 1, 3, 6, 15]);
-    o += 6;
-    out[o] = 255;
-    o + 1
-}
-
-fn decode_frame(frame: &[u8], xid: u32, mac: [u8; 6]) {
-    if frame.len() < 14 {
-        return;
-    }
-    let src = &frame[6..12];
-    let etype = u16::from_be_bytes([frame[12], frame[13]]);
-    log(&alloc::format!(
-        "[s31-eth] rx {} bytes type=0x{etype:04x} src={:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}\r\n",
-        frame.len(),
-        src[0],
-        src[1],
-        src[2],
-        src[3],
-        src[4],
-        src[5]
-    ));
-
-    match etype {
-        ETH_TYPE_ARP if frame.len() >= 42 => {
-            log(&alloc::format!(
-                "[s31-eth]   ARP op={} sender={}.{}.{}.{}\r\n",
-                u16::from_be_bytes([frame[20], frame[21]]),
-                frame[28],
-                frame[29],
-                frame[30],
-                frame[31]
-            ));
-        }
-        ETH_TYPE_IPV4 if frame.len() >= 42 => {
-            let ip = 14;
-            let proto = frame[ip + 9];
-            let src_ip = [
-                frame[ip + 12],
-                frame[ip + 13],
-                frame[ip + 14],
-                frame[ip + 15],
-            ];
-            let ihl = (frame[ip] & 0x0f) as usize * 4;
-            if frame[ip] >> 4 == 4 && ihl >= 20 && proto == 17 && frame.len() >= ip + ihl + 8 {
-                let udp = ip + ihl;
-                let sport = u16::from_be_bytes([frame[udp], frame[udp + 1]]);
-                let dport = u16::from_be_bytes([frame[udp + 2], frame[udp + 3]]);
-                let dh = udp + 8;
-                if sport == 67
-                    && dport == 68
-                    && frame.len() >= dh + 240
-                    && frame[dh] == 2
-                    && frame[dh + 4..dh + 8] == xid.to_be_bytes()
-                    && frame[dh + 28..dh + 34] == mac
-                    && frame[dh + 236..dh + 240] == [0x63, 0x82, 0x53, 0x63]
-                {
-                    let yiaddr = [
-                        frame[dh + 16],
-                        frame[dh + 17],
-                        frame[dh + 18],
-                        frame[dh + 19],
-                    ];
-                    log(&alloc::format!(
-                        "[s31-eth]   DHCP reply from {}.{}.{}.{}: yiaddr {}.{}.{}.{}\r\n",
-                        src_ip[0],
-                        src_ip[1],
-                        src_ip[2],
-                        src_ip[3],
-                        yiaddr[0],
-                        yiaddr[1],
-                        yiaddr[2],
-                        yiaddr[3]
-                    ));
-                } else {
-                    log(&alloc::format!(
-                        "[s31-eth]   UDP {sport}->{dport} from {}.{}.{}.{}\r\n",
-                        src_ip[0],
-                        src_ip[1],
-                        src_ip[2],
-                        src_ip[3]
-                    ));
-                }
-            }
-        }
-        _ => {}
-    }
-}
-
-fn eth_task() {
-    // Let the shell and the LED task come up first.
-    axtask::sleep(Duration::from_millis(1500));
-
-    log("\r\n[s31-eth] stage-3 data path: GMAC + DMA descriptor rings\r\n");
-    log(&alloc::format!(
-        "[s31-eth] cache sync SBI extension: {}\r\n",
-        if dma::cache_ops_available() {
-            "available"
-        } else {
-            "missing (SRAM DMA pool only)"
-        }
-    ));
-
-    let Some(mut eth) = Eth::new() else {
-        log("[s31-eth] driver init stopped\r\n");
-        return;
-    };
-
-    eth.loopback_selftest();
-
-    log(&alloc::format!(
-        "[s31-eth] link={} speed={} RGSMIIIS=0x{:08x}\r\n",
-        if eth.link_up { "up" } else { "down" },
-        eth.speed,
-        rd(GMAC_RGSMIIIS)
-    ));
-
-    let mut next_discover = 0;
-    let mut xid = 0x5331_0000u32;
-    let mut buf = [0u8; 1600];
-    let mut frame = [0u8; 512];
-    loop {
-        eth.poll_link();
-
-        // One DISCOVER every 3 seconds while the link is up.
-        let now = axhal::time::monotonic_time_nanos();
-        if eth.link_up && now >= next_discover {
-            next_discover = now + 3_000_000_000;
-            xid = xid.wrapping_add(1);
-            let len = build_dhcp_discover(eth.mac, xid, &mut frame);
-            let ok = eth.send_frame(&frame[..len]);
-            log(&alloc::format!(
-                "[s31-eth] DHCP DISCOVER ({len} bytes, tx {}), tx={} err={} rx={} rx_err={}\r\n",
-                if ok { "done" } else { "failed" },
-                eth.tx_frames,
-                eth.tx_errors,
-                eth.rx_frames,
-                eth.rx_errors
-            ));
-        }
-
-        // Bound work per tick even on a busy broadcast segment.
-        for _ in 0..RX_DESCS {
-            let Some(len) = eth.poll_rx(&mut buf) else {
-                break;
-            };
-            decode_frame(&buf[..len], xid, eth.mac);
-        }
-
-        axtask::sleep(Duration::from_millis(2));
-    }
-}
-
-/// Starts the Ethernet data-path task.
-pub fn spawn() {
-    axtask::spawn_with_name(eth_task, "s31-eth".into());
 }

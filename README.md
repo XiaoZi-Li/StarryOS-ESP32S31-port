@@ -25,7 +25,7 @@
 |---|---|---|
 | 阶段一 | 硬件准备、跑通社区 Linux、弄清启动链路与内存布局 | **完成（2026-12-09）** |
 | 阶段二 | StarryOS 补 riscv32 支持，QEMU 跑通，再上板 | **完成（2026-12-10）**：QEMU riscv32 BusyBox shell 跑通；真机上电直接进入 BusyBox shell，可 fork/exec 外部命令（`uname`、`ls`、`cat`、`ps`、`free` 等），结果与板上 Linux 一致 |
-| 阶段三 | DMA / 千兆网口 / 双核 SMP | 未开始 |
+| 阶段三 | DMA / 千兆网口 / 双核 SMP | [真机测试与复现](stage2-riscv32/experiment-10-smp-hart0.md) |
 
 阶段一的结论：板子上跑起了 annoyedmilk 的 Linux 7.3.7（Buildroot 2026.11，镜像 v1.0.0-rc3），串口进 shell，Wi-Fi 和 SSH 可用。启动链路和内存布局已用实机日志验证，见 `docs/`。
 
@@ -62,8 +62,8 @@
   当作空闲块复用，挂载点对象被清零。修复：只使用最大空闲段，其余段跳过
   （`patches/axruntime`）。排查过程见
   [实验 09](stage2-riscv32/experiment-09-mountpoint-uaf.md)。
-- 当前板子跑的就是 BusyBox shell 镜像，串口是 COM10/115200；
-  SSH 需要网络驱动 + `net-ng` + sshd，尚未启用。原厂 Linux 整片备份可随时回退。
+- 阶段二 BusyBox shell 使用 COM10/115200。阶段三已接入 axnet-ng，
+  通过网线运行 HTTP、Dropbear 和 iperf3，保留串口控制台。
 - 相关提交：`b52c28a`（真机启动）、`8f1c827`（RGB 心跳）、`691d5f4`（启动日志与串口指南）。
 
 ## 阶段二最终验收（2026-12-11）

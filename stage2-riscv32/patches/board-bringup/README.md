@@ -1,6 +1,6 @@
 # 板级改动归档（ESP32-S31）
 
-这些文件是实验 08 在 WSL 构建树里相对上游 crate 的改动，按原路径存放，
+这些文件归档了实验 08 到实验 10 在 WSL 构建树里相对上游 crate 的改动，按原路径存放，
 方便逐个覆盖到对应的 crate 源码上复现。
 
 | 目录 | 上游版本 | 改动 |
@@ -13,10 +13,16 @@
 | `page_table_multiarch/` | 0.3.0-preview.2 | Sv32 `copy_from` 深拷贝内核 L2 页表（地址空间不共享）；`drop` 只释放 1 页根表（Sv32 根表 4 KB，不是 ARMv7 的 16 KB） |
 | `kernel/` | StarryOS `2e075ac` | `s31_icache_sync`（厂商 SBI 0x09000612 func 4）、可执行页缺页后按页同步 I-cache、`esp32s31` feature 裁剪、`-C link-arg`；pseudofs inode 改用原子计数器（修 `ps` 的 slab panic） |
 | `starryos/` | 同上 | `esp32s31` feature、板级 `init-board.sh`、链接平台包 |
+| `axnet-ng/` | 0.3.0-preview.2 | 有线网卡注入、直连路由、按需监听表、收包唤醒与 TCP 锁顺序 |
+| `axtask/` | 0.3.0-preview.2 | 跨核轮询与取消定时器，锁外执行唤醒 |
 
 平台包本身在 [`../axplat-esp32s31`](../axplat-esp32s31)。
 
 ## 覆盖方式
+
+阶段三推荐在板端仓库运行 `STAGE3=1 bash tools/apply_port.sh`，按顺序应用基础和
+增量补丁。板端 `tools/sync_repo.sh` 从 WSL 构建树同时更新两仓库的源码归档。
+网络版根盘、双核固件和实测结果见 [实验 10](../../experiment-10-smp-hart0.md)。
 
 1. 按仓库根 `Cargo.toml` 的 `[patch.crates-io]` 把 `axdriver`、`axruntime`、
    `axfs-ng`、`axcpu` 指向本地 crate 副本；

@@ -416,7 +416,7 @@ Linux starry 10.0.0 10.0.0 riscv32 GNU/Linux
 5 个广播包、1505 字节，接收错误增量为零，与板端每 3 秒 301 字节的发送量
 吻合。直连环境未见 DHCP 回复。测试覆盖以太网帧收发，IP 租约与协议栈接入另计。
 
-### 10.4 从归档重现阶段三
+### 10.4 从归档重现双核引导链
 
 两个仓库并排放置。下面在 WSL 的 `StarryOS-ESP32S31` 目录执行。
 先按该仓库的 `REPRODUCE.md` 将基础补丁应用到 StarryOS `2e075ac`，
@@ -429,11 +429,7 @@ kernel="$base/StarryOS"
 sdk="$base/refs/esp32-s31-linux"
 patches="$(cd ../starryos-esp32s31-port/stage2-riscv32/patches && pwd)"
 board="$patches/board-bringup"
-cp "$board/starryos/Cargo.toml" "$kernel/"
-cp "$board"/starryos/src/{main.rs,init-board.sh} "$kernel/src/"
-cp "$board"/kernel/src/{lib,dma,eth}.rs "$kernel/kernel/src/"
-cp "$patches/axplat-esp32s31/axconfig.toml" "$kernel/patches/axplat-esp32s31/"
-cp "$patches"/axplat-esp32s31/src/{boot,irq,power,time}.rs "$kernel/patches/axplat-esp32s31/src/"
+STAGE3=1 bash tools/apply_port.sh "$kernel"
 ```
 
 平台补丁以 `esp32-s31-linux` 的 `ffb044cd73e9` 为基线。核心补丁直接从
@@ -447,7 +443,8 @@ mkdir "$base/opensbi-build/src"
 git -C "$sdk/external/opensbi" archive cbf9f6734dd8 | tar -x -C "$base/opensbi-build/src"
 git -C "$base/opensbi-build/src" apply "$board/opensbi-core-smp.patch"
 bash tools/build_opensbi3.sh
-ROOTFS="$PWD/out/rootfs.ext2" bash tools/buildpayload.sh
+# 网络版用板端 REPRODUCE.md 中的 make_network_rootfs.sh 生成 network.ext2。
+ROOTFS="$PWD/out/network.ext2" bash tools/buildpayload.sh
 ```
 
 按第九节把 `opensbi-build/out/platform/esp32s31/firmware/fw_jump.bin` 和
@@ -460,6 +457,77 @@ ROOTFS="$PWD/out/rootfs.ext2" bash tools/buildpayload.sh
   -Commands @('sleep 1; echo ok', 'uname -a', 'for i in 1 2 3; do sleep 1 && echo ok; done')
 ```
 
-本轮重放补丁与目录覆盖后，核对了 613 个 StarryOS 文件、367 个 OpenSBI
+M5 当时重放补丁与目录覆盖后，核对了 613 个 StarryOS 文件、367 个 OpenSBI
 核心文件和 4 个平台文件，均与构建树对应文件逐字节相同。该板使用的
 payload 长度为 `0x3ff000`，CRC32 为 `0xca868804`。
+
+## 十一、M6：双核协议栈、板端服务与同板对照（2026-12-12）
+
+最终板端保留最小 loader、双 hart OpenSBI 和双核 StarryOS。测试期间只在
+模组分区表的 `linux` 分区切换镜像。最终 payload 为 4,190,208 字节，
+CRC32 `0x92478fe0`，内核 `_ekernel=0x501a6000`，根盘起点 `0x50200000`。
+板端仓库的 `STAGE3=1 bash tools/apply_port.sh` 从 `2e075ac` 依次应用
+基础和增量补丁，干净回放后 501 个变更文件与实机构建树一致。
+
+### 11.1 DMA、GMAC 和网络线程
+
+- `dma.rs` 将片上 SRAM 池的永久分配、设备屏障和 PSRAM 三种缓存操作放在同一接口。
+  GMAC 一次分配 16 个 RX、8 个 TX 描述符及各自 1,536 字节缓冲，共 37,632 字节。
+  PSRAM 自检用独占的 64 字节对齐行，执行回写、失效、回写并失效和读回。
+- YT8531 的 RX 与千兆 TX 延迟采用 Linux 的 13 档，清除额外 RX 延迟位，
+  校验 `A001 & 0x100 == 0`、`A003 & 0x3c0f == 0x340d`。
+  切换系统后外线收包恢复。链路为 1 Gbps 全双工，64 字节 MAC 回环完整匹配。
+- GMAC 源 98 映射到当前核 CLIC 36。早期版本在双向连续测试的第五条流超时。
+  改为 IRQ 只确认状态并唤醒唯一收包线程。该线程绑定注册 IRQ 的 CPU，
+  10 ms 超时轮询。EthernetDevice 在数据入队后唤醒 socket 等待者。
+  axnet-ng 直接安装网卡、回环及直连路由，监听表按端口分配，统一服务、
+  socket 集合与监听表的加锁顺序。验收结束采样 `irq=186502 rx=207758
+  tx=144143 rxerr=0 txerr=0`。
+
+### 11.2 线程、进程与内存
+
+普通 IPI 通过 CLIC 16 完成 64 轮往返，两个方向各 64 次。CPU0 继续将共享
+时钟节拍转发给 CPU1。异步定时器共用按到期时间排序的队列，持锁移出到期项，
+在锁外唤醒，解决任务跨核轮询和取消时查错队列的问题。
+
+在 `fork`、HTTP 和压测混跑中曾观察到 BTreeMap 析构 panic 和空 Waker。
+检查 RV32 release 的嵌套栈帧，用户任务入口、clone、进程初始化和文件表构造
+共需约 69,840 字节，已超过原 64 KiB。用户任务内核栈改为 128 KiB。
+随后在约第 120 轮同时请求 HTTP 时耗尽物理页。将 S31 的普通内核线程及
+副核启动栈从 256 KiB 调至 64 KiB，复测时约第 100 轮发起 10 次请求，
+均得到正确正文，后段采样还有 448 个空闲页。
+
+| 板端 pthread 测试 | 串行计算 | 并行计算 | 加速 | 校验 |
+|---|---:|---:|---:|---|
+| 300 轮，期间访问 HTTP | 61,982 ms | 30,988 ms | 2.00× | `20c29d34` |
+| 吞吐测试后再跑 30 轮 | 6,202 ms | 3,098 ms | 2.00× | `89bec11a` |
+
+每轮在 CPU0 顺序执行两条各 300 万次迭代的整数计算链，再绑核到 CPU0、
+CPU1 并行执行同样工作并逐项核对。计时包含计算和会合。线程创建、join、
+每轮 8,192 次原子累加和 256 次互斥锁计数单独校验。
+
+### 11.3 HTTP、SSH 与 iperf3
+
+板端 `192.168.1.51/24`，直连主机 `192.168.1.50/24`。HTTP 外线返回
+`200 OK` 和 `StarryOS ESP32-S31`，板内 wget 回环也通过。根盘构建时将
+`/root/.ssh` 及公钥文件的属主改为 root。开发中间版 Dropbear 公钥登录后
+成功返回 `SSH_OK` 和 `Linux starry 10.0.0 10.0.0 riscv32 GNU/Linux`。
+最终版进程和外线响应 `SSH-2.0-dropbear_2026.94` 已核对，未重复认证。
+
+Linux 对照为同一块板上的 7.3.7，厂商 CoreBoard-1 单核设备树、24 个
+BSP 补丁、stmmac、Motorcomm PHY 和 64/64 描述符，改用 gzip initramfs。
+两边使用同一份板端 iperf3 3.22。主机 WSL 的 iperf3 3.17.1 运行
+`iperf3 -4 -c 192.168.1.51 -P 1 -l 8192 -t 10 -J`，板端发送时加 `-R`。
+每次取 `end.sum_received.bits_per_second / 1e6`，单位 Mbps。
+
+| 方向 | 系统 | 第一次 | 第二次 | 第三次 | 中位数 |
+|---|---|---:|---:|---:|---:|
+| 板端收 | StarryOS | 61.42 | 57.06 | 58.03 | 58.03 |
+| 板端收 | Linux | 88.58 | 89.21 | 86.17 | 88.58 |
+| 板端发 | StarryOS | 44.93 | 45.02 | 45.03 | 45.02 |
+| 板端发 | Linux | 33.05 | 33.53 | 33.21 | 33.21 |
+
+StarryOS 接收中位数低 34.5%，发送中位数高 35.6%。StarryOS 接收时主机
+三个发送端重传计数为 466、388、412，Linux 对照为 11、15、10。
+StarryOS 端的 `TCP_INFO` 仍为占位实现，仅使用接收字节数和时间计算吞吐。
+两套系统的栈、核数和环大小有差异，数据对应各自的实际板端配置。

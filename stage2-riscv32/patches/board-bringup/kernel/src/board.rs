@@ -1,4 +1,4 @@
-//! ESP32-S31 board helpers: WS2812 RGB LED heartbeat.
+//! ESP32-S31 board helpers: IPI self-test and WS2812 RGB LED heartbeat.
 //!
 //! The LED is a WS2812 on GPIO60. Its protocol needs 0.3 us / 0.9 us pulses,
 //! which is too tight for the RMT driver here, so this module bit-bangs GPIO60
@@ -8,6 +8,10 @@
 use core::time::Duration;
 
 use axhal::mem::{pa, phys_to_virt};
+
+#[path = "ipi_test.rs"]
+mod ipi_test;
+pub use ipi_test::test_ipi;
 
 const GPIO_BASE: usize = 0x2058_3000;
 const IO_MUX_GPIO60: usize = 0x2058_20f0;
@@ -125,7 +129,7 @@ pub fn print_banner() {
   StarryOS on ESP32-S31  (riscv32 / Sv32)\r\n\
   port bring-up OK: loader -> OpenSBI -> S-mode\r\n\
   PSRAM 16 MB | UART0 115200 | CLIC timer 320 MHz\r\n\
-  type: serial console (SSH not enabled yet)\r\n\
+  console: UART0 at 115200 baud\r\n\
 ====================================================\r\n",
     );
 }

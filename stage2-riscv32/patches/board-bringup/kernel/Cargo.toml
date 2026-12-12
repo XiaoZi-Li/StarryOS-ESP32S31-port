@@ -41,6 +41,8 @@ esp32s31 = [
     # Embedded ext4 rootfs on a RAM disk.
     "axfeat/fs-ng-ext4",
     "axdriver/ramdisk",
+    "axdriver/external-net",
+    "axhal/ipi",
     # The board has no PCI. Selecting the MMIO bus keeps axdriver from
     # compiling/probing the PCI ECAM path.
     "axdriver/bus-mmio",

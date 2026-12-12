@@ -21,15 +21,16 @@
 
 use core::sync::atomic::{AtomicU8, Ordering};
 
-use axhal::mem::{pa, phys_to_virt};
+use axerrno::{AxError, AxResult};
+use axhal::mem::{pa, phys_to_virt, virt_to_phys};
 use axsync::spin::SpinNoIrq;
 
 /// Cache line of both L1 caches.
 pub const CACHE_LINE_SIZE: usize = 64;
 
-/// The cached PSRAM aperture; nothing outside it needs a sync.
-pub const PSRAM_BASE: usize = 0x5000_0000;
-pub const PSRAM_SIZE: usize = 0x0400_0000;
+/// Limit cache maintenance to kernel-managed RAM, excluding OpenSBI.
+pub const PSRAM_BASE: usize = axconfig::plat::PHYS_MEMORY_BASE;
+pub const PSRAM_SIZE: usize = axconfig::plat::PHYS_MEMORY_SIZE;
 
 /// Internal-SRAM DMA pool. Same range as the `shared-dma-pool` of the Linux
 /// device tree, and the loader's radio firmware never touches it.
@@ -56,9 +57,8 @@ pub struct DmaBuf {
 impl DmaBuf {
     /// # Safety
     ///
-    /// The caller must ensure no device is using the buffer.
-    #[allow(clippy::mut_from_ref)]
-    pub unsafe fn as_mut_slice(&self) -> &mut [u8] {
+    /// The caller must hold exclusive ownership, including against devices.
+    pub unsafe fn as_mut_slice(&mut self) -> &mut [u8] {
         unsafe { core::slice::from_raw_parts_mut(self.vaddr as *mut u8, self.size) }
     }
 }
@@ -73,17 +73,21 @@ static POOL: SpinNoIrq<Pool> = SpinNoIrq::new(Pool {
     end: SRAM_DMA_PADDR + SRAM_DMA_SIZE,
 });
 
-/// Allocates `size` bytes of cache-coherent memory from the internal SRAM
-/// pool, aligned to `align` bytes. Returns `None` when the pool is exhausted.
+/// Allocate a permanent device buffer in coherent SRAM. Alignment must be
+/// a power of two. Reserve descriptors and payloads together when probing.
 pub fn alloc_coherent(size: usize, align: usize) -> Option<DmaBuf> {
+    if size == 0 || !align.is_power_of_two() {
+        return None;
+    }
     let align = align.max(4);
     let mut pool = POOL.lock();
-    let start = (pool.next + align - 1) & !(align - 1);
+    let start = pool.next.checked_add(align - 1)? & !(align - 1);
     let end = start.checked_add(size)?;
     if end > pool.end {
         return None;
     }
     pool.next = end;
+    drop(pool);
     let vaddr = phys_to_virt(pa!(start)).as_usize();
     // SRAM keeps whatever the loader left there.
     unsafe { core::ptr::write_bytes(vaddr as *mut u8, 0, size) };
@@ -92,6 +96,13 @@ pub fn alloc_coherent(size: usize, align: usize) -> Option<DmaBuf> {
         vaddr,
         size,
     })
+}
+
+/// Order payloads, descriptor ownership and device MMIO on both sides
+/// of a DMA transfer, including when the buffers are uncached.
+#[inline]
+pub fn dma_fence() {
+    unsafe { core::arch::asm!("fence iorw, iorw", options(nostack)) }
 }
 
 /// `sbi_ecall`, with the SBI return convention: `a0` is the error code and
@@ -129,34 +140,76 @@ pub fn cache_ops_available() -> bool {
     }
 }
 
-fn sync_range(paddr: usize, size: usize, fid: usize) {
-    if size == 0 || !cache_ops_available() {
-        return;
+fn sync_range(paddr: usize, size: usize, fid: usize) -> AxResult {
+    if size == 0 {
+        return Ok(());
     }
-    // Only the PSRAM aperture is cached; SRAM and MMIO need nothing.
-    if paddr < PSRAM_BASE || paddr.saturating_add(size) > PSRAM_BASE + PSRAM_SIZE {
-        return;
+    let end = paddr.checked_add(size).ok_or(AxError::InvalidInput)?;
+    if paddr >= SRAM_DMA_PADDR && end <= SRAM_DMA_PADDR + SRAM_DMA_SIZE {
+        dma_fence();
+        return Ok(());
     }
-    let start = paddr & !(CACHE_LINE_SIZE - 1);
-    let end = (paddr + size + CACHE_LINE_SIZE - 1) & !(CACHE_LINE_SIZE - 1);
-    // The engine is global, so every user serialises through M-mode; one call
-    // per range is enough (OpenSBI already repeats a write-back because of the
-    // chip erratum).
-    let _ = sbi_call(SBI_EXT_CACHE, fid, start, end - start);
+    // Reject partial cache lines: an invalidate could discard a neighbour's
+    // dirty bytes. Pass the aligned allocation size, not the frame length.
+    if paddr < PSRAM_BASE
+        || end > PSRAM_BASE + PSRAM_SIZE
+        || (paddr | size) & (CACHE_LINE_SIZE - 1) != 0
+    {
+        return Err(AxError::InvalidInput);
+    }
+    if !cache_ops_available() {
+        return Err(AxError::Unsupported);
+    }
+    // OpenSBI serialises the engine and repeats write-backs for the erratum.
+    dma_fence();
+    let (err, _) = sbi_call(SBI_EXT_CACHE, fid, paddr, size);
+    dma_fence();
+    if err != 0 {
+        return Err(AxError::Io);
+    }
+    Ok(())
 }
 
 /// Writes dirty cache lines of a PSRAM range back to memory (CPU wrote, device
 /// will read).
-pub fn cache_wback(paddr: usize, size: usize) {
-    sync_range(paddr, size, SBI_CACHE_WBACK);
+pub fn cache_wback(paddr: usize, size: usize) -> AxResult {
+    sync_range(paddr, size, SBI_CACHE_WBACK)
 }
 
 /// Invalidates cache lines of a PSRAM range (device wrote, CPU will read).
-pub fn cache_inv(paddr: usize, size: usize) {
-    sync_range(paddr, size, SBI_CACHE_INV);
+pub fn cache_inv(paddr: usize, size: usize) -> AxResult {
+    sync_range(paddr, size, SBI_CACHE_INV)
 }
 
-/// Write-back and invalidate: the safe both-directions variant.
-pub fn cache_wback_inv(paddr: usize, size: usize) {
-    sync_range(paddr, size, SBI_CACHE_WBACK_INV);
+/// Clean and invalidate before handing a bidirectional buffer to DMA.
+pub fn cache_wback_inv(paddr: usize, size: usize) -> AxResult {
+    sync_range(paddr, size, SBI_CACHE_WBACK_INV)
+}
+
+/// Exercise all three SBI operations on one private, whole PSRAM cache line.
+/// The field starts at offset zero and occupies the entire aligned object,
+/// so invalidation cannot discard a neighbouring stack variable.
+pub(crate) fn cache_selftest() -> AxResult {
+    #[repr(C, align(64))]
+    struct TestLine([u8; CACHE_LINE_SIZE]);
+
+    let mut line = TestLine([0x5a; CACHE_LINE_SIZE]);
+    let ptr = core::ptr::addr_of_mut!(line.0);
+    let paddr = virt_to_phys((ptr as usize).into()).as_usize();
+    if !(PSRAM_BASE..PSRAM_BASE + PSRAM_SIZE).contains(&paddr) {
+        return Err(AxError::InvalidInput);
+    }
+
+    cache_wback(paddr, CACHE_LINE_SIZE)?;
+    cache_inv(paddr, CACHE_LINE_SIZE)?;
+    // Force actual reloads after the cache controller has completed each op.
+    if unsafe { ptr.read_volatile() } != [0x5a; CACHE_LINE_SIZE] {
+        return Err(AxError::Io);
+    }
+    unsafe { ptr.write_volatile([0xa5; CACHE_LINE_SIZE]) };
+    cache_wback_inv(paddr, CACHE_LINE_SIZE)?;
+    if unsafe { ptr.read_volatile() } != [0xa5; CACHE_LINE_SIZE] {
+        return Err(AxError::Io);
+    }
+    Ok(())
 }

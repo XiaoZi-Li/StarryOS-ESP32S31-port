@@ -76,9 +76,12 @@ ixgbe = [
     "dep:axdma",
 ]
 net = ["dep:axdriver_net"]
+# Board code supplies its NIC at runtime while other device types stay static.
+external-net = ["net"]
 ramdisk = [
     "block",
     "axdriver_block/ramdisk",
+    "axdriver_block/ramdisk-static",
     "dep:axhal",
     "dep:axconfig",
 ]

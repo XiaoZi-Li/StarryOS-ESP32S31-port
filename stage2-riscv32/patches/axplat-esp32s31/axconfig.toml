@@ -56,6 +56,8 @@ ipi-irq = "0x8000_0010"             # uint
 # UART0, NS16550-compatible register layout of the ESP32-S3 style UART.
 uart-paddr = 0x2038_a000            # uint
 uart-irq = 32                       # uint
+# GMAC SBD interrupt, matrix source 98, active high.
+emac-irq = 36                       # uint
 
 # Embedded ext4 rootfs. The deployment payload pads the kernel to 2 MiB and
 # appends the image here. The kernel's BSS currently ends around 0x5018_b000,

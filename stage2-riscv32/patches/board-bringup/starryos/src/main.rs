@@ -29,8 +29,9 @@ fn main() {
     #[cfg(feature = "esp32s31")]
     {
         starry_kernel::board::print_banner();
+        starry_kernel::board::test_ipi();
         starry_kernel::board::spawn_led_task();
-        starry_kernel::eth::spawn();
+        starry_kernel::net_s31::init();
         run(include_str!("init-board.sh"));
         // The hello test exits; keep the board alive for the LED heartbeat.
         starry_kernel::board::park();

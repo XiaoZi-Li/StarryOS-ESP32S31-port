@@ -3,7 +3,7 @@ use core::sync::atomic::{AtomicPtr, Ordering};
 use axplat::irq::{HandlerTable, IpiTarget, IrqHandler, IrqIf};
 use axplat::mem::{pa, phys_to_virt};
 
-use crate::config::devices::UART_IRQ;
+use crate::config::devices::{EMAC_IRQ, UART_IRQ};
 
 /// `Interrupt` bit in `scause`.
 ///
@@ -50,6 +50,8 @@ const INTMATRIX_MAP_MASK: u32 = 0x3f;
 const INTMATRIX_PASS_LEVEL: u32 = 0x300;
 /// UART0 source in the interrupt matrix (CLIC ID 32).
 const UART_INTMATRIX_SOURCE: usize = 9;
+/// ETS_SBD_INTR_SOURCE, routed as a high-level input in esp32s31.dtsi.
+const EMAC_INTMATRIX_SOURCE: usize = 98;
 
 static TIMER_HANDLER: AtomicPtr<()> = AtomicPtr::new(core::ptr::null_mut());
 
@@ -94,7 +96,17 @@ fn route_source(source: usize, id: usize) {
 fn set_cpu_interrupt(slot: usize, pending: bool) {
     let addr = CPU_FROM_CPU_REG + slot * 4;
     let reg = phys_to_virt(pa!(addr)).as_usize() as *mut u32;
-    unsafe { core::ptr::write_volatile(reg, pending as u32) }
+    // A release store to shared RAM alone does not order the HP_SYS MMIO
+    // doorbell. Publish work before sending, and acknowledge before draining.
+    unsafe {
+        if pending {
+            core::arch::asm!("fence iorw, iorw", options(nostack));
+        }
+        core::ptr::write_volatile(reg, pending as u32);
+        if !pending {
+            core::arch::asm!("fence iorw, iorw", options(nostack));
+        }
+    }
 }
 
 fn enable_cpu_interrupt(slot: usize, id: usize) {
@@ -127,7 +139,10 @@ pub(super) fn init_percpu() {
 
     enable_cpu_interrupt(hartid(), IPI_CLIC_ID);
     if axplat::percpu::this_cpu_id() == 0 {
+        // The first TTY waiter may run on CPU 1. Arm the boot CPU's local
+        // input now, since the UART matrix route exists only on this CPU.
         route_source(UART_INTMATRIX_SOURCE, UART_IRQ);
+        clic_writeb(UART_IRQ, CLIC_INT_IE, 1);
     } else {
         enable_cpu_interrupt(TICK_SLOT, TICK_CLIC_ID);
     }
@@ -140,6 +155,10 @@ impl IrqIf for IrqIfImpl {
     /// Enables or disables the given IRQ.
     fn set_enable(irq: usize, enabled: bool) {
         let code = irq & 0xfff;
+        if code == UART_IRQ && axplat::percpu::this_cpu_id() != 0 {
+            // The shared IRQ hook wakes TTY readers on either CPU.
+            return;
+        }
         if matches!(code, 5 | IPI_CLIC_ID | TICK_CLIC_ID) {
             // The local timer / IPI inputs are controlled by the platform.
             return;
@@ -178,6 +197,11 @@ impl IrqIf for IrqIfImpl {
                 .is_ok(),
             EXT_IRQ_BASE..CLIC_NR_IRQS => {
                 if IRQ_HANDLER_TABLE.register_handler(code, handler) {
+                    // Route to the same hart whose local CLIC is enabled below.
+                    // The network init task can resume on either CPU after MDIO.
+                    if code == EMAC_IRQ {
+                        route_source(EMAC_INTMATRIX_SOURCE, code);
+                    }
                     Self::set_enable(code, true);
                     true
                 } else {

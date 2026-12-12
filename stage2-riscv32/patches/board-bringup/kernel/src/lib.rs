@@ -24,6 +24,9 @@ pub mod dma;
 #[cfg(feature = "esp32s31")]
 pub mod eth;
 
+#[cfg(feature = "esp32s31")]
+pub mod net_s31;
+
 mod config;
 mod file;
 mod mm;
