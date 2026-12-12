@@ -18,6 +18,12 @@ pub mod entry;
 #[cfg(feature = "esp32s31")]
 pub mod board;
 
+#[cfg(feature = "esp32s31")]
+pub mod dma;
+
+#[cfg(feature = "esp32s31")]
+pub mod eth;
+
 mod config;
 mod file;
 mod mm;

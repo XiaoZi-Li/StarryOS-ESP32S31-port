@@ -30,6 +30,7 @@ fn main() {
     {
         starry_kernel::board::print_banner();
         starry_kernel::board::spawn_led_task();
+        starry_kernel::eth::spawn();
         run(include_str!("init-board.sh"));
         // The hello test exits; keep the board alive for the LED heartbeat.
         starry_kernel::board::park();

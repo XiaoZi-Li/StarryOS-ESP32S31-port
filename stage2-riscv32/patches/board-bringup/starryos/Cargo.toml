@@ -64,7 +64,7 @@ qemu = [
     "axfeat/fs-ng-times",
     "starry-kernel/dev-log",
 ]
-smp = ["axfeat/smp", "axplat-riscv64-visionfive2?/smp"]
+smp = ["axfeat/smp", "axplat-riscv64-visionfive2?/smp", "axplat-esp32s31?/smp"]
 
 vf2 = ["dep:axplat-riscv64-visionfive2", "axfeat/driver-sdmmc"]
 
