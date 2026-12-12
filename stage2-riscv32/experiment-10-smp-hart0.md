@@ -510,9 +510,9 @@ CPU1 并行执行同样工作并逐项核对。计时包含计算和会合。线
 
 板端 `192.168.1.51/24`，直连主机 `192.168.1.50/24`。HTTP 外线返回
 `200 OK` 和 `StarryOS ESP32-S31`，板内 wget 回环也通过。根盘构建时将
-`/root/.ssh` 及公钥文件的属主改为 root。开发中间版 Dropbear 公钥登录后
-成功返回 `SSH_OK` 和 `Linux starry 10.0.0 10.0.0 riscv32 GNU/Linux`。
-最终版进程和外线响应 `SSH-2.0-dropbear_2026.94` 已核对，未重复认证。
+`/root/.ssh` 及公钥文件的属主改为 root。最终版响应 `SSH-2.0-dropbear_2026.94`。
+主机校验板端主机密钥后通过公钥登录，远程执行 `echo SSH_OK && uname -a`
+返回 `SSH_OK` 和 `Linux starry 10.0.0 10.0.0 riscv32 GNU/Linux`。
 
 Linux 对照为同一块板上的 7.3.7，厂商 CoreBoard-1 单核设备树、24 个
 BSP 补丁、stmmac、Motorcomm PHY 和 64/64 描述符，改用 gzip initramfs。
