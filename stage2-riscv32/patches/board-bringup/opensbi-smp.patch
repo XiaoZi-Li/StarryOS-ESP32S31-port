@@ -1,5 +1,5 @@
 diff --git a/opensbi/platform/esp32s31/platform.c b/opensbi/platform/esp32s31/platform.c
-index f4701ca..923f87b 100644
+index f4701ca..53f8a5b 100644
 --- a/opensbi/platform/esp32s31/platform.c
 +++ b/opensbi/platform/esp32s31/platform.c
 @@ -8,6 +8,8 @@
@@ -106,7 +106,35 @@ index f4701ca..923f87b 100644
  	return 0;
  }
  
-@@ -356,23 +411,27 @@ static struct sbi_timer_device esp32s31_timer = {
+@@ -326,8 +381,17 @@ static u64 esp32s31_timer_value(void)
+ 	return ((u64)hi << 32) | lo;
+ }
+ 
++/*
++ * One comparator serves the whole chip, while OpenSBI keeps a timer event
++ * list per hart and drives the device from every hart: the hart whose list
++ * runs empty first calls timer_event_stop() and parks the comparator under
++ * the other one.  Keep the comparator on the boot hart (hart index 0).
++ */
+ static void esp32s31_timer_event_start(u64 next_event)
+ {
++	if (current_hartindex() != 0)
++		return;
++
+ 	/* Clear an old edge latch.  esp32s31_timer_init() set ATTR and IE. */
+ 	reg_write8(ESP32S31_CLIC_IP(ESP32S31_CLIC_MTIMER_ID), 0);
+ 
+@@ -339,6 +403,9 @@ static void esp32s31_timer_event_start(u64 next_event)
+ 
+ static void esp32s31_timer_event_stop(void)
+ {
++	if (current_hartindex() != 0)
++		return;
++
+ 	reg_write(ESP32S31_MTIMECMP_HI, 0xffffffffUL);
+ 	reg_write(ESP32S31_MTIMECMP_LO, 0xffffffffUL);
+ 	reg_write8(ESP32S31_CLIC_IP(ESP32S31_CLIC_MTIMER_ID), 0);
+@@ -356,23 +423,27 @@ static struct sbi_timer_device esp32s31_timer = {
  void sbi_timer_plat_sirq_set(void)
  {
  	/* ATTR and CTL are configuration.  An interrupt only sets IP. */
@@ -138,7 +166,7 @@ index f4701ca..923f87b 100644
  }
  
  /* Set up one local input at the maximum level, and enable it. */
-@@ -429,8 +488,12 @@ static int esp32s31_timer_init(void)
+@@ -429,8 +500,12 @@ static int esp32s31_timer_init(void)
  #define ESP32S31_SBI_CACHE_WBACK_INV	3
  #define ESP32S31_SBI_ICACHE_SYNC	4
  
@@ -153,7 +181,7 @@ index f4701ca..923f87b 100644
  
  /* Erratum: a single write-back can lose part of the range, so run it twice. */
  static void esp32s31_cache_sync(unsigned long map, unsigned long op,
-@@ -438,7 +501,7 @@ static void esp32s31_cache_sync(unsigned long map, unsigned long op,
+@@ -438,7 +513,7 @@ static void esp32s31_cache_sync(unsigned long map, unsigned long op,
  {
  	int pass, passes = op == ESP32S31_CACHE_INVALIDATE ? 1 : 2;
  
@@ -162,7 +190,7 @@ index f4701ca..923f87b 100644
  		;
  	reg_write(ESP32S31_CACHE_SYNC_MAP, map);
  	reg_write(ESP32S31_CACHE_SYNC_ADDR, addr);
-@@ -449,7 +512,85 @@ static void esp32s31_cache_sync(unsigned long map, unsigned long op,
+@@ -449,7 +524,85 @@ static void esp32s31_cache_sync(unsigned long map, unsigned long op,
  			 ESP32S31_CACHE_SYNC_DONE))
  			;
  	}
@@ -249,7 +277,7 @@ index f4701ca..923f87b 100644
  }
  
  /* D-cache op, then I-cache op of this hart (fence.i does not invalidate). */
-@@ -507,17 +648,26 @@ const struct sbi_platform_operations platform_ops = {
+@@ -507,17 +660,26 @@ const struct sbi_platform_operations platform_ops = {
  	.vendor_ext_provider = esp32s31_vendor_ext,
  };
  
