@@ -115,9 +115,27 @@ unsafe extern "C" fn _start() -> ! {
 }
 
 /// The earliest entry point for secondary CPUs.
+///
+/// OpenSBI's HSM start delivers `a0 = hartid` and `a1 = opaque`, which the
+/// platform passes as the physical stack top.  The kernel's logical CPU IDs
+/// are the reverse of the hart IDs: hart 1 is CPU 0 (the boot hart of the
+/// loader), hart 0 is CPU 1.
 #[cfg(feature = "smp")]
 #[unsafe(naked)]
 pub(crate) unsafe extern "C" fn _start_secondary() -> ! {
-    // Secondary harts are not brought up in the single-hart stage.
-    core::arch::naked_asm!("j .")
+    core::arch::naked_asm!("
+        mv      s0, a0                  // hartid
+        mv      sp, a1                  // stack top (physical, identity mapped)
+
+        call    {init_mmu}              // enable the MMU with the boot table
+
+        li      t0, 1
+        sub     a0, t0, s0              // cpu_id = 1 - hartid
+        li      a1, 0
+        la      a2, {entry}
+        jalr    a2                      // call_secondary_main(cpu_id)
+        j       .",
+        init_mmu = sym init_mmu,
+        entry = sym axplat::call_secondary_main,
+    )
 }

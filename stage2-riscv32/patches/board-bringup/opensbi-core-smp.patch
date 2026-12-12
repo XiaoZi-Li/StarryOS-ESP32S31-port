@@ -1,0 +1,83 @@
+diff --git a/lib/sbi/sbi_hsm.c b/lib/sbi/sbi_hsm.c
+index 0a355f9..949139b 100644
+--- a/lib/sbi/sbi_hsm.c
++++ b/lib/sbi/sbi_hsm.c
+@@ -157,6 +157,17 @@ void __noreturn sbi_hsm_hart_start_finish(struct sbi_scratch *scratch,
+ 	sbi_hart_switch_mode(hartid, next_arg1, next_addr, next_mode, false);
+ }
+ 
++/*
++ * Platform hook: read the state word the way the platform needs it.  On SoCs
++ * whose HARTs do not share the data cache (and that have no cross-hart
++ * interrupt) the waiting hart polls memory through a cache-bypass alias.  The
++ * weak default is a plain load.
++ */
++unsigned long __attribute__((weak)) sbi_hsm_read_state(unsigned long addr)
++{
++	return *(volatile unsigned long *)addr;
++}
++
+ static void sbi_hsm_hart_wait(struct sbi_scratch *scratch)
+ {
+ 	unsigned long saved_mie;
+@@ -169,7 +180,8 @@ static void sbi_hsm_hart_wait(struct sbi_scratch *scratch)
+ 	csr_set(CSR_MIE, MIP_MSIP | MIP_MEIP);
+ 
+ 	/* Wait for state transition requested by sbi_hsm_hart_start() */
+-	while (atomic_read(&hdata->state) != SBI_HSM_STATE_START_PENDING) {
++	while (sbi_hsm_read_state((unsigned long)&hdata->state) !=
++	       SBI_HSM_STATE_START_PENDING) {
+ 		/*
+ 		 * If the hsm_dev is ready and it support the hotplug, we can
+ 		 * use the hsm stop for more power saving
+@@ -179,7 +191,7 @@ static void sbi_hsm_hart_wait(struct sbi_scratch *scratch)
+ 			hsm_device_hart_stop();
+ 		}
+ 
+-		wfi();
++		cpu_relax();
+ 	}
+ 
+ 	/* Restore MIE CSR */
+diff --git a/lib/sbi/sbi_init.c b/lib/sbi/sbi_init.c
+index 658fe37..381e6a9 100644
+--- a/lib/sbi/sbi_init.c
++++ b/lib/sbi/sbi_init.c
+@@ -545,6 +545,7 @@ static void __noreturn init_warmboot(struct sbi_scratch *scratch, u32 hartid)
+ 	wait_for_coldboot(scratch);
+ 
+ 	hstate = sbi_hsm_hart_get_state(sbi_domain_thishart_ptr(), hartid);
++	sbi_printf("DBG: hart %u hstate %d\n", hartid, hstate);
+ 	if (hstate < 0)
+ 		sbi_hart_hang();
+ 
+diff --git a/lib/sbi/sbi_ipi.c b/lib/sbi/sbi_ipi.c
+index 5b2d2f7..2ed78ee 100644
+--- a/lib/sbi/sbi_ipi.c
++++ b/lib/sbi/sbi_ipi.c
+@@ -246,6 +246,16 @@ int sbi_ipi_send_halt(ulong hmask, ulong hbase)
+ 	return sbi_ipi_send_many(hmask, hbase, ipi_halt_event, NULL);
+ }
+ 
++/*
++ * Platform hook: on SoCs whose HARTs do not share the data cache, drop the
++ * cached copy of the event bitmap before it is read.  The weak default does
++ * nothing.
++ */
++void __attribute__((weak)) sbi_cache_invalidate_hook(unsigned long addr)
++{
++	(void)addr;
++}
++
+ void sbi_ipi_process(void)
+ {
+ 	unsigned long ipi_type;
+@@ -255,6 +265,8 @@ void sbi_ipi_process(void)
+ 	struct sbi_ipi_data *ipi_data =
+ 			sbi_scratch_offset_ptr(scratch, ipi_data_off);
+ 
++	sbi_cache_invalidate_hook((unsigned long)&ipi_data->ipi_type);
++
+ 	sbi_pmu_ctr_incr_fw(SBI_PMU_FW_IPI_RECVD);
+ 	sbi_ipi_raw_clear(false);
+ 

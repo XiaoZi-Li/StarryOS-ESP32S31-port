@@ -5,7 +5,6 @@ use core::{
 
 use axplat::irq::{HandlerTable, IpiTarget, IrqHandler, IrqIf};
 use axplat::mem::{pa, phys_to_virt};
-use sbi_rt::HartMask;
 
 use crate::config::devices::UART_IRQ;
 
@@ -16,9 +15,10 @@ use crate::config::devices::UART_IRQ;
 /// `INT_BIT | clic_id`.
 pub(super) const INTC_IRQ_BASE: usize = 1 << (usize::BITS - 1);
 
-/// S-mode software interrupt (SBI IPI) is CLIC input 1.
-#[allow(unused)]
-pub(super) const S_SOFT: usize = INTC_IRQ_BASE + 1;
+/// S-mode software interrupt: CLIC input 1 does not arbitrate on this
+/// revision, so the kernel IPI uses external input 16 as Linux does.
+pub(super) const S_SOFT: usize = INTC_IRQ_BASE + IPI_CLIC_ID;
+const IPI_CLIC_ID: usize = 16;
 
 /// S-mode timer interrupt is CLIC input 5.
 pub(super) const S_TIMER: usize = INTC_IRQ_BASE + 5;
@@ -38,10 +38,12 @@ const CLIC_INT_ATTR: usize = 2;
 const CLIC_INT_CTL: usize = 3;
 const CLIC_ATTR_MODE_S: u8 = 0x40;
 const CLIC_ATTR_TRIG_LEVEL: u8 = 0x00;
+const CLIC_ATTR_TRIG_EDGE: u8 = 0x02;
 const CLIC_CTL_MAX: u8 = 0xe0;
 
-/// Interrupt matrix block of hart 1 (the seed hart), at `0x2058_5000 + 0x800`.
-const INTMATRIX_PADDR: usize = 0x2058_5800;
+/// Interrupt matrix blocks, one per hart, `0x800` apart: hart 1 is at
+/// `0x2058_5800`, hart 0 at `0x2058_5000`.
+const INTMATRIX_PADDR: usize = 0x2058_5000;
 const INTMATRIX_MAP_MASK: u32 = 0x3f;
 const INTMATRIX_PASS_LEVEL: u32 = 0x300;
 /// UART0 source in the interrupt matrix (CLIC ID 32).
@@ -54,8 +56,15 @@ static IPI_HANDLER: AtomicPtr<()> = AtomicPtr::new(core::ptr::null_mut());
 static IRQ_HANDLER_TABLE: HandlerTable<CLIC_NR_IRQS> = HandlerTable::new();
 
 #[inline]
+fn hartid() -> usize {
+    // Only two harts: the loader starts hart 1 as CPU 0, OpenSBI adds hart 0
+    // as CPU 1.
+    1 - axplat::percpu::this_cpu_id()
+}
+
+#[inline]
 fn clic_base() -> usize {
-    phys_to_virt(pa!(CLIC_PADDR)).as_usize() + CLIC_CTRL_OFFSET
+    phys_to_virt(pa!(CLIC_PADDR + hartid() * 0x1_0000)).as_usize() + CLIC_CTRL_OFFSET
 }
 
 fn clic_readb(id: usize, byte_off: usize) -> u8 {
@@ -74,7 +83,10 @@ fn clic_writeb(id: usize, byte_off: usize, value: u8) {
 }
 
 fn route_uart_interrupt() {
-    let reg = phys_to_virt(pa!(INTMATRIX_PADDR + UART_INTMATRIX_SOURCE * 4)).as_usize();
+    // One interrupt-matrix block per hart, 0x800 apart; only the console hart
+    // (CPU 0) receives UART0.
+    let reg = phys_to_virt(pa!(INTMATRIX_PADDR + hartid() * 0x800 + UART_INTMATRIX_SOURCE * 4))
+        .as_usize();
     unsafe {
         let value = core::ptr::read_volatile(reg as *const u32);
         let value = (value & !(INTMATRIX_MAP_MASK | INTMATRIX_PASS_LEVEL))
@@ -90,18 +102,26 @@ pub(super) fn init_percpu() {
         core::arch::asm!("csrw 0x147, zero"); // sintthresh = 0
     }
 
-    // Mask every local input except the S-mode software (1) and timer (5)
-    // inputs that OpenSBI set up. An unused local input (ID 12 on this chip)
-    // can otherwise stay pending and cause an interrupt storm.
+    // Mask every local input except the S-mode timer (5), which OpenSBI set
+    // up and the kernel timer driver uses. An unused local input (ID 12 on
+    // this chip) can otherwise stay pending and cause an interrupt storm.
     for id in 0..EXT_IRQ_BASE {
-        if id != 1 && id != 5 {
+        if id != 5 {
             clic_writeb(id, CLIC_INT_IE, 0);
         }
     }
 
     // Configure the external inputs: S-mode, level triggered, max priority,
-    // disabled until a driver asks for them.
+    // disabled until a driver asks for them. The IPI input is edge triggered
+    // and enabled here.
     for id in EXT_IRQ_BASE..CLIC_NR_IRQS {
+        if id == IPI_CLIC_ID {
+            clic_writeb(id, CLIC_INT_IP, 0);
+            clic_writeb(id, CLIC_INT_ATTR, CLIC_ATTR_MODE_S | CLIC_ATTR_TRIG_EDGE);
+            clic_writeb(id, CLIC_INT_CTL, CLIC_CTL_MAX);
+            clic_writeb(id, CLIC_INT_IE, 1);
+            continue;
+        }
         clic_writeb(id, CLIC_INT_IP, 0);
         clic_writeb(id, CLIC_INT_IE, 0);
         clic_writeb(
@@ -112,7 +132,10 @@ pub(super) fn init_percpu() {
         clic_writeb(id, CLIC_INT_CTL, CLIC_CTL_MAX);
     }
 
-    route_uart_interrupt();
+    // Only the console hart (CPU 0) takes UART0.
+    if axplat::percpu::this_cpu_id() == 0 {
+        route_uart_interrupt();
+    }
 }
 
 struct IrqIfImpl;
@@ -122,8 +145,8 @@ impl IrqIf for IrqIfImpl {
     /// Enables or disables the given IRQ.
     fn set_enable(irq: usize, enabled: bool) {
         let code = irq & 0xfff;
-        if code == 5 || code == 1 {
-            // The local timer / software inputs are controlled by OpenSBI.
+        if code == 5 || code == IPI_CLIC_ID {
+            // The local timer / IPI inputs are controlled by the platform.
             return;
         }
         if !(EXT_IRQ_BASE..CLIC_NR_IRQS).contains(&code) {
@@ -149,7 +172,7 @@ impl IrqIf for IrqIfImpl {
                     Ordering::Acquire,
                 )
                 .is_ok(),
-            1 => IPI_HANDLER
+            IPI_CLIC_ID => IPI_HANDLER
                 .compare_exchange(
                     core::ptr::null_mut(),
                     handler as *mut _,
@@ -185,7 +208,7 @@ impl IrqIf for IrqIfImpl {
                 (!handler.is_null())
                     .then(|| unsafe { core::mem::transmute::<*mut (), IrqHandler>(handler) })
             }
-            1 => {
+            IPI_CLIC_ID => {
                 let handler = IPI_HANDLER.swap(core::ptr::null_mut(), Ordering::AcqRel);
                 (!handler.is_null())
                     .then(|| unsafe { core::mem::transmute::<*mut (), IrqHandler>(handler) })
@@ -213,9 +236,9 @@ impl IrqIf for IrqIfImpl {
                 }
                 Some(irq)
             }
-            1 => {
+            IPI_CLIC_ID => {
                 trace!("IRQ: IPI");
-                clic_writeb(1, CLIC_INT_IP, 0);
+                clic_writeb(IPI_CLIC_ID, CLIC_INT_IP, 0);
                 let handler = IPI_HANDLER.load(Ordering::Acquire);
                 if !handler.is_null() {
                     unsafe { core::mem::transmute::<*mut (), IrqHandler>(handler)() };
@@ -240,21 +263,25 @@ impl IrqIf for IrqIfImpl {
     }
 
     /// Sends an inter-processor interrupt (IPI) to the specified target CPU or all CPUs.
+    ///
+    /// The CLIC IP bits of the target hart are written directly: CLIC input 1
+    /// (the SBI path) does not arbitrate on this revision, so the kernel uses
+    /// external input 16 as Linux does.
     fn send_ipi(_irq_num: usize, target: IpiTarget) {
+        let send = |cpu_id: usize| {
+            let hart = 1 - cpu_id;
+            let reg = phys_to_virt(pa!(CLIC_PADDR + hart * 0x1_0000)).as_usize()
+                + CLIC_CTRL_OFFSET
+                + IPI_CLIC_ID * CLIC_INT_STRIDE
+                + CLIC_INT_IP;
+            unsafe { core::ptr::write_volatile(reg as *mut u8, 1) };
+        };
         match target {
-            IpiTarget::Current { cpu_id } | IpiTarget::Other { cpu_id } => {
-                let res = sbi_rt::send_ipi(HartMask::from_mask_base(1 << cpu_id, 0));
-                if res.is_err() {
-                    warn!("send_ipi failed: {res:?}");
-                }
-            }
+            IpiTarget::Current { cpu_id } | IpiTarget::Other { cpu_id } => send(cpu_id),
             IpiTarget::AllExceptCurrent { cpu_id, cpu_num } => {
                 for i in 0..cpu_num {
                     if i != cpu_id {
-                        let res = sbi_rt::send_ipi(HartMask::from_mask_base(1 << i, 0));
-                        if res.is_err() {
-                            warn!("send_ipi_all_others failed: {res:?}");
-                        }
+                        send(i);
                     }
                 }
             }

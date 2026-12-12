@@ -152,7 +152,52 @@ hart 0 的落点由临时打点确认：`coldboot_done = 1` → `hstate = 1`
 4. 之后补 `sbi_tlb`/`sbi_ipi` 在 CLIC 上的事件路径，并把 `opensbi` 分区
    从 0x30000 窗口扩大的可行性一并评估（当前只剩 ~8 KB 余量）。
 
-## 六、复现
+## 七、M3：双 hart 进内核（2026-12-12）
+
+在第六节的基础上继续，OpenSBI 与内核两侧都改了：
+
+- **OpenSBI**：加 `sbi_ipi_device`（CLIC）、`sbi_hsm_read_state` 平台钩子，
+  `sbi_hsm_hart_wait` 改为轮询（不走 WFI），平台在交接时整 D-cache 回写。
+- **内核**：`max-cpu-num = 2`、`smp` feature 打通（`Cargo.toml` 的 `smp`
+  加上 `axplat-esp32s31?/smp`，`APP_FEATURES="esp32s31 smp"`）；平台包实现
+  `_start_secondary`（`a0=hartid`、`a1=栈顶`，`cpu_id = 1 - hartid`）、
+  `cpu_boot` 走 `sbi_rt::hart_start(hartid, entry, sp)`；`irq.rs` 的 CLIC、
+  中断矩阵、`send_ipi` 全部改成每 hart 寻址（CLIC `+0x10000`，矩阵 `+0x800`），
+  IPI 改到 CLIC 外部输入 16（input 1 不仲裁）。
+
+真机结果：
+
+```
+smp = 2
+[ 1.178] Primary CPU 0 started
+esp32s31: hart 0 entered the warm boot path
+[ 1.680] Secondary CPU 1 started.
+[ 1.694] Secondary CPU 1 init OK.
+[s31-led] heartbeat 0
+[ 1.789] Enter user space
+```
+
+即 hart 0 作为 logical CPU 1 完成 percpu、MM、调度器二级初始化，内核继续
+进入用户态。
+
+### 还未解决：跨 hart CLIC 写会挂住总线
+
+`ipi_send` 里对另一颗 hart 的 CLIC 块（`0x1080_0000 + hart * 0x10000`）写
+IP/IE 会让**发起方**卡死在 SBI ecall 里不返回（本次定位：主核停在
+`hart_start` 内部，primary 不再打印后续初始化）。去掉这次写之后系统能
+完整启动，说明：
+
+- 跨 hart 的 CLIC 寄存器访问在这个 revision 上不可用（总线挂死，不是异常）；
+- 目前 HSM 唤醒靠改 `sbi_hsm_hart_wait` 为**轮询**（`sbi_hsm_read_state`
+  走 PSRAM 的 cache-bypass 别名 `+0x7000_0000`）来绕开“没有跨核中断”的问题；
+- 内核 `send_ipi` 直写目标 hart CLIC 的做法同样会撞上这条限制，所以
+  **M4（双核调度/IPI）还没打通**：进入用户态后 init 进程会停住（跨核同步
+  依赖 IPI/锁）。
+
+下一步候选：找 interrupt matrix 里可由软件触发、能路由到指定 hart 的 source
+（替代 CLIC 直写）；或把内核所有跨核同步改为基于 cache-bypass 别名 + 轮询。
+
+## 八、复现
 
 OpenSBI（WSL，交叉工具链用 riscv32-linux-musl）：
 
