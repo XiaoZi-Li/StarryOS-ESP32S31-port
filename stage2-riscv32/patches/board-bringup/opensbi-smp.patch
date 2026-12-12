@@ -1,5 +1,5 @@
 diff --git a/opensbi/platform/esp32s31/platform.c b/opensbi/platform/esp32s31/platform.c
-index f4701ca..23b3bc8 100644
+index f4701ca..923f87b 100644
 --- a/opensbi/platform/esp32s31/platform.c
 +++ b/opensbi/platform/esp32s31/platform.c
 @@ -8,6 +8,8 @@
@@ -138,10 +138,38 @@ index f4701ca..23b3bc8 100644
  }
  
  /* Set up one local input at the maximum level, and enable it. */
-@@ -452,6 +511,84 @@ static void esp32s31_cache_sync(unsigned long map, unsigned long op,
- 	atomic_raw_xchg_ulong(ESP32S31_CACHE_LOCK, 0);
- }
+@@ -429,8 +488,12 @@ static int esp32s31_timer_init(void)
+ #define ESP32S31_SBI_CACHE_WBACK_INV	3
+ #define ESP32S31_SBI_ICACHE_SYNC	4
  
+-#define ESP32S31_CACHE_LOCK \
+-	((volatile unsigned long *)(ESP_SHM_ADDR + ESP_SHM_CTRL + ESP_SHM_CACHE_LOCK_OFF))
++/*
++ * The lock lives in the firmware image, not in the RF shared memory: the
++ * ESP_SHM block of this board is not accessible until a radio firmware runs
++ * on hart 0, and the loader without a radio never starts one.
++ */
++static volatile unsigned long esp32s31_cache_lock;
+ 
+ /* Erratum: a single write-back can lose part of the range, so run it twice. */
+ static void esp32s31_cache_sync(unsigned long map, unsigned long op,
+@@ -438,7 +501,7 @@ static void esp32s31_cache_sync(unsigned long map, unsigned long op,
+ {
+ 	int pass, passes = op == ESP32S31_CACHE_INVALIDATE ? 1 : 2;
+ 
+-	while (atomic_raw_xchg_ulong(ESP32S31_CACHE_LOCK, 1))
++	while (atomic_raw_xchg_ulong(&esp32s31_cache_lock, 1))
+ 		;
+ 	reg_write(ESP32S31_CACHE_SYNC_MAP, map);
+ 	reg_write(ESP32S31_CACHE_SYNC_ADDR, addr);
+@@ -449,7 +512,85 @@ static void esp32s31_cache_sync(unsigned long map, unsigned long op,
+ 			 ESP32S31_CACHE_SYNC_DONE))
+ 			;
+ 	}
+-	atomic_raw_xchg_ulong(ESP32S31_CACHE_LOCK, 0);
++	atomic_raw_xchg_ulong(&esp32s31_cache_lock, 0);
++}
++
 +/*
 + * Drive the cache sync engine without the shared-memory lock: that lock lives
 + * in the RF block, which the SMP loader never starts.  The engine can lose
@@ -218,12 +246,10 @@ index f4701ca..23b3bc8 100644
 +	    addr < ESP32S31_PSRAM_BASE + ESP32S31_PSRAM_SIZE)
 +		return *(volatile unsigned int *)(addr + 0x70000000UL);
 +	return *(volatile unsigned int *)addr;
-+}
-+
+ }
+ 
  /* D-cache op, then I-cache op of this hart (fence.i does not invalidate). */
- static const struct {
- 	unsigned long dcache_op;
-@@ -507,17 +644,26 @@ const struct sbi_platform_operations platform_ops = {
+@@ -507,17 +648,26 @@ const struct sbi_platform_operations platform_ops = {
  	.vendor_ext_provider = esp32s31_vendor_ext,
  };
  

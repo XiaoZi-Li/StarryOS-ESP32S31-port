@@ -1,10 +1,12 @@
 # 实验 10：SMP 前半程——2 hart 的 OpenSBI 与 hart 0 交接
 
-> 日期：2026-12-11
-> 目标：让 OpenSBI 认两颗 hart，并把 hart 0 从厂商射频固件里解放出来。
-> 结果：**2-hart OpenSBI 上板；最小 loader 把 hart 0 送进 OpenSBI 的 warm
-> boot，停在 HSM 等待态**。内核仍以 `smp = 1` 跑在 hart 1；真正双核还差
-> IPI/HSM 与内核侧 SMP。
+> 日期：2026-12-11 ~ 2026-12-12
+> 目标：让 OpenSBI 认两颗 hart，把 hart 0 从厂商射频固件里解放出来，并让它
+> 真正跑进内核。
+> 结果：**2-hart OpenSBI + 最小 loader 下 `smp = 2` 跑通**——hart 0 作为
+> logical CPU 1 完成初始化，用户进程在 CPU 1 上跑起 shell（第八节）。第七节
+> 留着两次卡壳的定位过程，两个根因分别是 hart 0 缺 PSRAM 的 PMA 条目、以及
+> SBI 缓存扩展把锁放在射频共享内存里。
 
 ## 一、改动总览
 
@@ -228,7 +230,114 @@ IP/IE 会让**发起方**卡死在 SBI ecall 里不返回（主核停在 `hart_s
 相关），或以 flash XIP 访问为线索直接对比两边 IDF 的 sdkconfig 差异。
 板子当前恢复为“可用配置”（厂商 loader + 2-hart OpenSBI + 单核 payload）。
 
-## 八、复现
+## 八、M4：双核跑起来、用户态进 shell（2026-12-12 晚）
+
+第七节留下的两个阻塞（secondary CPU 起不来、进入用户态后静默）都在这一节
+解决，真机上 `smp = 2`、`Secondary CPU 1 init OK`、用户进程在 CPU 1 上跑
+shell。两个根因都不在“SMP 逻辑”，而是两颗芯片级的前置条件。
+
+### 8.1 根因一：hart 0 没有 PSRAM 的 PMA 条目（取指即挂）
+
+现象：`hart_start(hart 0)` 返回 0（OpenSBI 已把状态置为 STARTED、写了
+`next_addr = 0x5000306c`），但 hart 0 连 `_start_secondary` 的第一条指令都没
+执行；OpenSBI 侧也看不到 warm 路径的任何打印。
+
+定位手段：在 `_start_secondary` 开头往 `.bss` 里的标记字写进度值
+（`0xa5a50001` = 进入入口、`0xa5a50002` = 过 `init_mmu`、`0xa5a500ff` =
+掉进临时 trap 向量），由 boot hart 在 `cpu_boot()` 里读出来打印。结果一直是
+`marker=0x0`，说明 hart 0 根本没开始取指。同时给 OpenSBI 的
+`wait_for_coldboot()` / `init_warm_startup()` 加打印，一行都没有。
+
+在 loader 里读 hart 0 的 PMA CSR（`0xbc0` 配置、`0xbd0..` 地址）看到：
+
+```
+pma before: cfg=e0000001/20000001 addr=01ffffff 0b802000 0bc00000 0bc20000
+```
+
+即 hart 0 的 PMA 表里**没有 PSRAM（0x50000000）这一项**：IDF 固件的 PMA 只
+覆盖内部 SRAM / flash 窗口。hart 1 之所以能跑，是 `linux_hart_entry` 里显式
+设了 `PMA_ENTRY_SET_NAPOT(2, PSRAM...)`；而 OpenSBI 的
+`esp32s31_pma_init()` 只在 cold boot hart 上跑，warm boot 的 hart 0 拿不到。
+
+修复（`loader-smp/main/main.c`）：hart 0 跳 `_start_warm` 前给自己补一条
+PSRAM 的 RWX PMA 条目：
+
+```c
+PMA_ENTRY_SET_NAPOT(3, PSRAM_BASE, PSRAM_PMA_SIZE,
+                    PMA_NAPOT | PMA_EN | PMA_R | PMA_W | PMA_X);
+```
+
+补上后串口立刻出现 OpenSBI 的 warm 路径打印，hart 0 顺利从 `_start_secondary`
+启动，`Secondary CPU 1 started / init OK`。
+
+### 8.2 根因二：SBI 缓存扩展用的互斥锁在射频共享内存里
+
+用户态随后仍然静默。这次用最小侵入的打点确认了路径：`uctx.run()` 返回后
+`A`（进入循环）→`B`（`set_timer_state`）→`P`（**PageFault 分支**），然后
+卡死。也就是说用户程序第一条指令就触发了取指页错误，处理里挂住。
+
+原因是本移植为了绕开“S31 的 I-cache 不由 fence.i 失效”，在**每次取指页错误**
+后调用 OpenSBI 的厂商缓存扩展（`EID 0x09000612`，func 4 = ICACHE_SYNC；调用点
+在 `kernel/src/task/user.rs` 的页错误分支，封装为
+`kernel/src/mm/mod.rs::s31_icache_sync`）。而平台里这条扩展走的是
+`esp32s31_cache_sync()`，它的自旋锁放在**射频共享内存**
+（`ESP_SHM_ADDR + ESP_SHM_CTRL + ESP_SHM_CACHE_LOCK_OFF`，`0x2F05xxxx`）：
+有射频的厂商 loader 下那块 SRAM 可访问，最小 loader 不启动射频时访问会挂住，
+于是 M-mode 里的 `while (atomic_raw_xchg_ulong(...))` 永远出不来。
+
+修复（`platform.c`）：锁搬进固件自己的内存，不再碰 ESP_SHM。
+
+```c
+static volatile unsigned long esp32s31_cache_lock;   /* 原来是 ESP_SHM 里的锁 */
+...
+while (atomic_raw_xchg_ulong(&esp32s31_cache_lock, 1)) ;
+```
+
+### 8.3 顺带修掉：HSM 等待用 WFI 等不到启动请求
+
+`lib/sbi/sbi_hsm.c` 的 `sbi_hsm_hart_wait()` 在平台把跨 hart CLIC 写入去掉之后
+没有中断能唤醒它，`wfi()` 会一直睡下去。平台注释本来写的是“warm boot 路径
+轮询状态字、不走 WFI”，代码里却还是 `wfi()`（复现时被上游文件覆盖掉了）。
+删除 `wfi()`，靠 `sbi_hsm_read_state()`（平台实现成走 PSRAM 非缓存别名）忙等。
+
+### 8.4 真机结果
+
+```
+smp = 2
+[  1.693561 axruntime::mp:56] Secondary CPU 1 started.
+[  1.707022 axruntime::mp:69] Secondary CPU 1 init OK.
+[  1.805383 0:10 starry_kernel::task::user:22] Enter user space: ip=0x406ab78
+Welcome to Starry OS on ESP32-S31 (riscv32, single hart)!
+/ # uname -a
+Linux starry 10.0.0 10.0.0 riscv32 GNU/Linux
+/ # [s31-led] heartbeat 1: rgb=(0,255,0)
+[  8.774555 1:11 starry_kernel::task::user:22] Enter user space: ip=0x404e60c
+```
+
+注意用户进程已经跑在 **CPU 1**（日志前缀 `1:11`），说明双核调度在工作；心跳
+任务仍在，串口 shell 可交互。
+
+### 8.5 现在刷这套镜像
+
+```
+0x10000  opensbi-build/out/platform/esp32s31/firmware/fw_jump.bin
+0x50000  StarryOS-ESP32S31/loader-smp/build/s31-smp-loader.bin
+0x210000 StarryOS-ESP32S31/out/StarryOS_esp32s31_payload.bin (+ 0x60FFF4 manifest)
+```
+
+内核要带 `smp`：`APP_FEATURES="esp32s31 smp"`（`tools/build_kernel.sh` 支持
+环境变量覆盖），否则 `axplat-esp32s31` 编译会停在缺 `cpu_boot`。
+
+### 8.6 遗留
+
+- 用户态**每进一个新代码页**都要走一次取指页错误 + 整页 icache 同步，shell
+  命令能跑但明显慢；后续应改成页错误时只同步一次并用 `satp` 的 ASID/页表
+  标记避免重复。
+- 双核目前是“CPU 1 跑空闲任务 + 可被调度”，IPI 只用于 resched；TLB
+  shootdown 路径还没在真机上压过。
+- 以太网 TX 仍挂起（known-issues 第 6 条）。
+
+## 九、复现
 
 OpenSBI（WSL，交叉工具链用 riscv32-linux-musl）：
 
