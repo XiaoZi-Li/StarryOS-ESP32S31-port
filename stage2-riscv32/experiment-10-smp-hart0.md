@@ -180,22 +180,34 @@ esp32s31: hart 0 entered the warm boot path
 即 hart 0 作为 logical CPU 1 完成 percpu、MM、调度器二级初始化，内核继续
 进入用户态。
 
-### 还未解决：跨 hart CLIC 写会挂住总线
+### 跨 hart CLIC 不可用，改用 HP_SYS 的 CPU-to-CPU 中断源
 
 `ipi_send` 里对另一颗 hart 的 CLIC 块（`0x1080_0000 + hart * 0x10000`）写
-IP/IE 会让**发起方**卡死在 SBI ecall 里不返回（本次定位：主核停在
-`hart_start` 内部，primary 不再打印后续初始化）。去掉这次写之后系统能
-完整启动，说明：
+IP/IE 会让**发起方**卡死在 SBI ecall 里不返回（主核停在 `hart_start` 内部）。
+去掉这次写之后系统能完整启动，确认跨 hart CLIC 访问在这个 revision 上不可用
+（总线挂死，不是异常）。
 
-- 跨 hart 的 CLIC 寄存器访问在这个 revision 上不可用（总线挂死，不是异常）；
-- 目前 HSM 唤醒靠改 `sbi_hsm_hart_wait` 为**轮询**（`sbi_hsm_read_state`
-  走 PSRAM 的 cache-bypass 别名 `+0x7000_0000`）来绕开“没有跨核中断”的问题；
-- 内核 `send_ipi` 直写目标 hart CLIC 的做法同样会撞上这条限制，所以
-  **M4（双核调度/IPI）还没打通**：进入用户态后 init 进程会停住（跨核同步
-  依赖 IPI/锁）。
+替代方案（已实现）：SoC 自带 `ETS_CPU_INTR_FROM_CPU_0..3`（matrix source 65），
+写 `HP_SYS` 的 `CPU_INT_FROM_CPU_0` 寄存器（`0x2058_6010`）即可在**另一颗 hart**
+上触发中断，再由中断矩阵路由到 CLIC 输入 16：
 
-下一步候选：找 interrupt matrix 里可由软件触发、能路由到指定 hart 的 source
-（替代 CLIC 直写）；或把内核所有跨核同步改为基于 cache-bypass 别名 + 轮询。
+- 每核 `init_percpu` 把自己的矩阵块里 source 65 → CLIC 16；
+- `send_ipi` 直接写 `0x2058_6010 = 1`（不再跨核写 CLIC）；
+- 处理 IPI 时先清 HP_SYS 源，再清 CLIC 16 的 IP 位；
+- `axconfig` 的 mmio-ranges 增加 `[0x2058_6000, 0x1000]`。
+
+至此内核有了可用的跨核中断通道。
+
+### 仍未打通：用户态 init 停住
+
+`smp = 2`、secondary 初始化完成、进入用户态都正常，但 init 进程的第一条输出
+（单核时是 `Welcome to Starry OS...` 和提示符）没有出现。怀疑是跨核数据可见性：
+两颗 hart 的 D-cache 不共享，而内核的锁/数据通路默认缓存一致（ambient AMO 可能
+是相干的，所以启动计数能过，但普通 load/store 的数据会读到旧行）。
+
+下一步：在 init 路径上加打点定位卡住的系统调用；然后决定是给关键共享数据加
+cache 维护（PSRAM 的 cache-bypass 别名 `+0x7000_0000`），还是把内核改成
+uncached 数据访问的配置。
 
 ## 八、复现
 

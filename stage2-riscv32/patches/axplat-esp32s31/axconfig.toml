@@ -40,6 +40,7 @@ mmio-ranges = [
     [0x2038_a000, 0x1000],          # UART0
     [0x2058_2000, 0x2000],          # IO MUX + GPIO
     [0x2058_5000, 0x1000],          # interrupt matrix (both harts)
+    [0x2058_6000, 0x1000],          # HP SYS: CPU-to-CPU interrupt register
     [0x2058_7000, 0x1000],          # HP SYS CLKRST (EMAC bus clock)
     [0x2058_8000, 0x1000],          # CNNT pad-group select (GMAC / SD host)
     [0x2070_1000, 0x1000],          # LP_AONCLKRST (MPLL, EMAC TX clock source)

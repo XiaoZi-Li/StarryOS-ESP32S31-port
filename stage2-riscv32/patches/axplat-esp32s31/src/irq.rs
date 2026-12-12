@@ -20,6 +20,12 @@ pub(super) const INTC_IRQ_BASE: usize = 1 << (usize::BITS - 1);
 pub(super) const S_SOFT: usize = INTC_IRQ_BASE + IPI_CLIC_ID;
 const IPI_CLIC_ID: usize = 16;
 
+/// SoC interrupt source `ETS_CPU_INTR_FROM_CPU_0_SOURCE`: writing
+/// `CPU_FROM_CPU_REG` raises it, and the matrix routes it to the other hart.
+const CPU_FROM_CPU_SOURCE: usize = 65;
+/// `HP_SYSTEM_CPU_INT_FROM_CPU_0_REG` (HP SYS base `0x2058_6000` + `0x10`).
+const CPU_FROM_CPU_REG: usize = 0x2058_6010;
+
 /// S-mode timer interrupt is CLIC input 5.
 pub(super) const S_TIMER: usize = INTC_IRQ_BASE + 5;
 
@@ -132,6 +138,20 @@ pub(super) fn init_percpu() {
         clic_writeb(id, CLIC_INT_CTL, CLIC_CTL_MAX);
     }
 
+    // Route the CPU-to-CPU interrupt source to the IPI input of this hart.
+    unsafe {
+        let reg = phys_to_virt(pa!(
+            INTMATRIX_PADDR + hartid() * 0x800 + CPU_FROM_CPU_SOURCE * 4
+        ))
+        .as_usize();
+        let mut value = core::ptr::read_volatile(reg as *const u32);
+        value &= !(INTMATRIX_MAP_MASK | INTMATRIX_PASS_LEVEL);
+        value |= (IPI_CLIC_ID as u32 & INTMATRIX_MAP_MASK) | 0x100;
+        core::ptr::write_volatile(reg as *mut u32, value);
+        // Clear a request left over from the early boot.
+        core::ptr::write_volatile(phys_to_virt(pa!(CPU_FROM_CPU_REG)).as_usize() as *mut u32, 0);
+    }
+
     // Only the console hart (CPU 0) takes UART0.
     if axplat::percpu::this_cpu_id() == 0 {
         route_uart_interrupt();
@@ -238,6 +258,11 @@ impl IrqIf for IrqIfImpl {
             }
             IPI_CLIC_ID => {
                 trace!("IRQ: IPI");
+                // Drop the HP SYS source first, then the CLIC pending bit.
+                unsafe {
+                    let reg = phys_to_virt(pa!(CPU_FROM_CPU_REG)).as_usize();
+                    core::ptr::write_volatile(reg as *mut u32, 0);
+                }
                 clic_writeb(IPI_CLIC_ID, CLIC_INT_IP, 0);
                 let handler = IPI_HANDLER.load(Ordering::Acquire);
                 if !handler.is_null() {
@@ -264,27 +289,17 @@ impl IrqIf for IrqIfImpl {
 
     /// Sends an inter-processor interrupt (IPI) to the specified target CPU or all CPUs.
     ///
-    /// The CLIC IP bits of the target hart are written directly: CLIC input 1
-    /// (the SBI path) does not arbitrate on this revision, so the kernel uses
-    /// external input 16 as Linux does.
+    /// A cross-hart CLIC write stalls the bus on this revision, so the IPI is
+    /// raised through the "CPU interrupt from CPU 0" source of HP SYS, which
+    /// the interrupt matrix routes to CLIC input 16 of the other hart.
     fn send_ipi(_irq_num: usize, target: IpiTarget) {
-        let send = |cpu_id: usize| {
-            let hart = 1 - cpu_id;
-            let reg = phys_to_virt(pa!(CLIC_PADDR + hart * 0x1_0000)).as_usize()
-                + CLIC_CTRL_OFFSET
-                + IPI_CLIC_ID * CLIC_INT_STRIDE
-                + CLIC_INT_IP;
-            unsafe { core::ptr::write_volatile(reg as *mut u8, 1) };
+        let send = || unsafe {
+            let reg = phys_to_virt(pa!(CPU_FROM_CPU_REG)).as_usize();
+            core::ptr::write_volatile(reg as *mut u32, 1);
         };
         match target {
-            IpiTarget::Current { cpu_id } | IpiTarget::Other { cpu_id } => send(cpu_id),
-            IpiTarget::AllExceptCurrent { cpu_id, cpu_num } => {
-                for i in 0..cpu_num {
-                    if i != cpu_id {
-                        send(i);
-                    }
-                }
-            }
+            IpiTarget::Current { .. } | IpiTarget::Other { .. } => send(),
+            IpiTarget::AllExceptCurrent { .. } => send(),
         }
     }
 }
