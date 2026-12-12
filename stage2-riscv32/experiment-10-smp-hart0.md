@@ -1,12 +1,10 @@
-# 实验 10：SMP 前半程——2 hart 的 OpenSBI 与 hart 0 交接
+# 实验 10：双核交接、睡眠唤醒与千兆以太网
 
 > 日期：2026-12-11 ~ 2026-12-12
 > 目标：让 OpenSBI 认两颗 hart，把 hart 0 从厂商射频固件里解放出来，并让它
 > 真正跑进内核。
-> 结果：**2-hart OpenSBI + 最小 loader 下 `smp = 2` 跑通**——hart 0 作为
-> logical CPU 1 完成初始化，用户进程在 CPU 1 上跑起 shell（第八节）。第七节
-> 留着两次卡壳的定位过程，两个根因分别是 hart 0 缺 PSRAM 的 PMA 条目、以及
-> SBI 缓存扩展把锁放在射频共享内存里。
+> **最终结果见第十节**。最小 loader + 2-hart OpenSBI 下，两核均可运行睡眠任务。
+> 千兆全双工链路通过整帧回环和直连电脑收发验证。前几节保留早期实验记录。
 
 ## 一、改动总览
 
@@ -116,7 +114,7 @@ hart 0 进了 `sbi_init` 却停在 `wait_for_coldboot`：`coldboot_done` 是 har
 （`0x2F050000`），最小 loader 不启动射频，那块 SRAM 在这种状态下访问会挂住。
 握手回写改为直接写 `CACHE_SYNC_MAP/ADDR/SIZE/CTRL` 寄存器、不取锁。
 
-## 四、当前真机状态
+## 四、早期单核内核验证
 
 ```
 I (379) app_init: Project name:     s31-smp-loader
@@ -139,13 +137,10 @@ hart 0 的落点由临时打点确认：`coldboot_done = 1` → `hstate = 1`
 （`SBI_HSM_STATE_START_PENDING`）→ 进入 `init_warm_startup` 的
 `sbi_hsm_hart_wait`，即“已就绪、等启动请求”。打点已从最终代码移除。
 
-## 五、剩余工作（下半程）
+## 五、早期方案（后续实验见第七、八、十节）
 
-1. **平台 IPI 设备**：CLIC 每 hart 一块、核间偏移 `+0x10000`
-   （M-CLIC `0x10800000 / 0x10900000`，S-CLIC `0x10A00000 / 0x10B00000`）。
-   实现 `struct sbi_ipi_device` 的 `ipi_send(hartindex)` / `ipi_clear()`：
-   先做 cache 回写（让目标 hart 看到 `next_addr/next_mode/state`），再置目标
-   hart 的 CLIC IP 位。
+1. **平台 IPI 设备**。最初计划让 `ipi_send(hartindex)` 先做 cache 回写，
+   再置目标 hart 的 CLIC IP 位。第七节的实测发现远端写入会挂起总线。
 2. **HSM 等待的可见性**：`sbi_hsm_hart_wait` 的自旋读取要加 D-cache 失效
    （或把 HSM 状态放到非 cache 的 SRAM 窗口），否则 hart 0 看不到
    `START_PENDING`。TP 同理适用于 IPI/定时器共享数据。
@@ -222,8 +217,8 @@ IP/IE 会让**发起方**卡死在 SBI ecall 里不返回（主核停在 `hart_s
 `shm_flash_share_cache()`；最小 loader 只做了镜像拷贝与 PSRAM 初始化）。
 
 顺带修正的两处（已入库）：
-- CLIC 每 hart 地址映射：hart 1 占低位块（M `0x10800000`、S `0x10A00000`），
-  hart 0 在 `+0x10000`。之前写反，导致 S-mode 定时器中断被注入到另一颗 hart。
+- 当时通过调整 CLIC 地址恢复了 hart 1 的 tick。第十节给出了两颗 hart
+  均适用的本地窗口寻址规则。
 - 跨核 IPI：CLIC 直写不可用，改用 HP_SYS `CPU_INT_FROM_CPU_0`（source 65）。
 
 下一步：在最小 loader 里二分补回初始化（PSRAM heap、board init、flash/缓存
@@ -328,16 +323,16 @@ Linux starry 10.0.0 10.0.0 riscv32 GNU/Linux
 内核要带 `smp`：`APP_FEATURES="esp32s31 smp"`（`tools/build_kernel.sh` 支持
 环境变量覆盖），否则 `axplat-esp32s31` 编译会停在缺 `cpu_boot`。
 
-### 8.6 遗留
+### 8.6 M4 时的遗留问题
 
 - 用户态**每进一个新代码页**都要走一次取指页错误 + 整页 icache 同步，shell
   命令能跑但明显慢；后续应改成页错误时只同步一次并用 `satp` 的 ASID/页表
   标记避免重复。
 - 双核目前是“CPU 1 跑空闲任务 + 可被调度”，IPI 只用于 resched；TLB
   shootdown 路径还没在真机上压过。
-- 以太网 TX 仍挂起（known-issues 第 6 条）。
+- 当时以太网 TX 仍挂起，后续定位见第十节。
 
-## 九、复现
+## 九、M4 构建与刷写参数
 
 OpenSBI（WSL，交叉工具链用 riscv32-linux-musl）：
 
@@ -356,3 +351,115 @@ python -m esptool --chip esp32s31 -p COM10 -b 921600 write-flash `
 ```
 
 串口：`tools/serial_probe.ps1 -Port COM10 -Reset -Seconds 15`。
+
+## 十、M5：双核定时唤醒与千兆收发（2026-12-12）
+
+### 10.1 先在单核定位以太网
+
+同一套 loader 和 OpenSBI 下，原双核镜像 15 秒内心跳只到 1，
+`s31-eth` 的首次睡眠没有结束。临时改成 `max-cpu-num = 1`，保留
+`APP_FEATURES="esp32s31 smp"`，用显式的 TX 完成状态和回环帧内容验证。
+
+| 上板改动 | 观察 |
+|---|---|
+| 原驱动 | TX 超时，`TDES0=0xb1000000`。时钟扫描还会清掉已设置的 MAC 和 DMA 寄存器。 |
+| 停用扫描，RE/TE 改到 bit 2/3 | TX 交还 OWN，RX 报 `0x01528322` 等带 CRC 错误的状态。原低两位只选择前导码。 |
+| TX 链式位改到 bit 20，RX 回收仅归还 OWN | TDES3 和 RDES3 保持指向下一项，RX 仍有 CRC 错误。 |
+| 从 YT8531 的 `0x11` 读取解析结果 | 实际协商为 1000 Mbps 全双工。旧代码据能力位配置了 100 Mbps。切到 125 MHz 参考时钟后回环通过，外部帧可读。 |
+| 对齐 IDF 启动顺序，改用整帧比较 | 单核和双核均通过，TX、RX 都完成了多轮描述符复用。 |
+
+IDF 6.1.1 的 `esp_eth_mac_esp.c` 在软复位完成后设置 MAC 和 DMA。
+`esp_hal_emac/emac_hal.c` 的 `emac_hal_start` 先开 MAC TE，再开 DMA ST、
+DMA SR，最后开 MAC RE。增强描述符定义在 `esp_hal_emac/include/hal/emac_hal.h`。
+S31 的 `gmac_reg.h` 把此前当作 MMC 的 `+0x718` 和 `+0x784` 定义为 PTP
+寄存器，且本板的 MMCSEL 为零。自检现在核对 TX 完成状态与全部 64 字节，
+并去掉接收长度中的 4 字节 FCS。
+
+### 10.2 让两颗 CPU 都处理本核定时队列
+
+恢复 `max-cpu-num = 2`。`axtask/src/future/time.rs` 的 `TIMER_RUNTIME` 是
+per-CPU 变量，tick 回调只唤醒当前 CPU 的到期任务。先前只在启动核看到持续
+tick，无法覆盖被调度到 CPU 1 后再次睡眠的任务。
+
+- 按厂商 `docs/internals.md` 和 IDF `soc/interrupt_reg.h`，两颗 hart
+  的本地 CLIC 都在 M `0x10800000`、S `0x10A00000`。`+0x10000` 指向对端。
+  OpenSBI 的平台 `timer_init` 只在冷启动执行，因此把逐核配置放入设备
+  `warm_init`，在每颗 hart 上设置阈值并把外部输入 16 至 47 交给 S 模式。
+- CPU 0（hart 1）独占 `mtimecmp`，每次收到 CLIC 5 时置位 HP_SYS slot 2
+  （`0x20586018`）。CPU 1（hart 0）通过矩阵源 67 → CLIC 17 接收，
+  清除电平源后执行同一个 tick 回调。CPU 1 跳过 SBI 定时器编程。
+- 普通 IPI 仍走 CLIC 16，按目标物理 hart 使用不同的源 65 / 66。
+  调度 tick 有独立通道。TLB shootdown 压测仍待完成。
+- 320 MHz 下，旧的 `ticks * 1_000_000_000` 计算约 57.6 秒就会溢出。
+  正反换算改成按 8 tick 与 25 ns 的整数比先求商余。
+
+### 10.3 最终镜像验收
+
+COM10 复位后采集约 96 秒。约第 12 秒执行 `sleep 1; echo ok`，第 40 秒
+执行 `uname -a`，第 67 秒连续三次执行 `sleep 1 && echo ok`，四次均返回
+`ok`。继续采样时心跳达到 305，收发统计包含一次内部回环。
+
+```text
+Platform HART Count         : 2
+smp = 2
+Secondary CPU 1 init OK.
+Welcome to Starry OS on ESP32-S31 (riscv32)!
+[s31-eth] LINK UP: 1000 Mbps full duplex
+[s31-eth] GMAC=0x00001037 hw=0x1b056727 bus=0x02001080 op=0x00002006 mac=0x00000c0c
+[s31-eth] loopback OK: 64 bytes, full frame matches
+Linux starry 10.0.0 10.0.0 riscv32 GNU/Linux
+[s31-eth] DHCP DISCOVER (301 bytes, tx done), tx=52 err=0 rx=114 rx_err=0
+[s31-led] heartbeat 305: rgb=(255,0,0)
+```
+
+外部 RX 可见电脑发来的 ARP 与 IPv4。两次独立的 15 秒电脑网卡采样均增加
+5 个广播包、1505 字节，接收错误增量为零，与板端每 3 秒 301 字节的发送量
+吻合。直连环境未见 DHCP 回复。测试覆盖以太网帧收发，IP 租约与协议栈接入另计。
+
+### 10.4 从归档重现阶段三
+
+两个仓库并排放置。下面在 WSL 的 `StarryOS-ESP32S31` 目录执行。
+先按该仓库的 `REPRODUCE.md` 将基础补丁应用到 StarryOS `2e075ac`，
+准备好根文件系统和交叉工具链。以下命令假定各源码树为干净的指定基线，
+并使用 `~/starry-esp32s31` 布局。
+
+```bash
+base="$HOME/starry-esp32s31"
+kernel="$base/StarryOS"
+sdk="$base/refs/esp32-s31-linux"
+patches="$(cd ../starryos-esp32s31-port/stage2-riscv32/patches && pwd)"
+board="$patches/board-bringup"
+cp "$board/starryos/Cargo.toml" "$kernel/"
+cp "$board"/starryos/src/{main.rs,init-board.sh} "$kernel/src/"
+cp "$board"/kernel/src/{lib,dma,eth}.rs "$kernel/kernel/src/"
+cp "$patches/axplat-esp32s31/axconfig.toml" "$kernel/patches/axplat-esp32s31/"
+cp "$patches"/axplat-esp32s31/src/{boot,irq,power,time}.rs "$kernel/patches/axplat-esp32s31/src/"
+```
+
+平台补丁以 `esp32-s31-linux` 的 `ffb044cd73e9` 为基线。核心补丁直接从
+实际的 `opensbi-build/src` 对比上游 OpenSBI `cbf9f6734dd8` 生成，已经包含
+本次构建使用的厂商改动。新建构建副本时只需应用一次这份完整核心补丁。
+
+```bash
+git -C "$sdk" apply "$board/opensbi-smp.patch"
+mkdir -p "$base/opensbi-build"
+mkdir "$base/opensbi-build/src"
+git -C "$sdk/external/opensbi" archive cbf9f6734dd8 | tar -x -C "$base/opensbi-build/src"
+git -C "$base/opensbi-build/src" apply "$board/opensbi-core-smp.patch"
+bash tools/build_opensbi3.sh
+ROOTFS="$PWD/out/rootfs.ext2" bash tools/buildpayload.sh
+```
+
+按第九节把 `opensbi-build/out/platform/esp32s31/firmware/fw_jump.bin` 和
+最小 loader 分别刷到 `0x10000`、`0x50000`。在 Windows 板端仓库中执行
+`./tools/flash_starry.ps1 -Action flash -Port COM10` 刷 payload 与清单。
+验收串口可以使用以下命令，`-Commands` 会把带分号的整行交给板端 shell。
+
+```powershell
+./tools/serial_probe.ps1 -Port COM10 -Reset -BootWaitMs 12500 -IntervalMs 27500 `
+  -Commands @('sleep 1; echo ok', 'uname -a', 'for i in 1 2 3; do sleep 1 && echo ok; done')
+```
+
+本轮重放补丁与目录覆盖后，核对了 613 个 StarryOS 文件、367 个 OpenSBI
+核心文件和 4 个平台文件，均与构建树对应文件逐字节相同。该板使用的
+payload 长度为 `0x3ff000`，CRC32 为 `0xca868804`。

@@ -1,0 +1,3 @@
+# Keep patch context and the script embedded in the kernel intact on Windows.
+opensbi*.patch -text
+starryos/src/init-board.sh text eol=lf

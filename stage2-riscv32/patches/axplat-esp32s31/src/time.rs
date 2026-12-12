@@ -2,14 +2,17 @@ use riscv::register::time;
 
 use axplat::time::TimeIf;
 
-/// PSRAM/mtimer clock: 320 MHz. 1 tick = 25/8 ns.
-const TICKS_PER_SEC: u64 = crate::config::devices::TIMER_FREQUENCY as u64;
+// At 320 MHz, eight ticks are exactly 25 ns. Avoid multiplying uptime
+// by 1e9, which would wrap after about 57.6 seconds.
+const _: () = assert!(crate::config::devices::TIMER_FREQUENCY == 320_000_000);
 
 pub(super) fn init_early() {}
 
 pub(super) fn init_percpu() {
     #[cfg(feature = "irq")]
-    sbi_rt::set_timer(0);
+    if axplat::percpu::this_cpu_id() == 0 {
+        sbi_rt::set_timer(0);
+    }
 }
 
 struct TimeIfImpl;
@@ -23,12 +26,12 @@ impl TimeIf for TimeIfImpl {
 
     /// Converts hardware ticks to nanoseconds.
     fn ticks_to_nanos(ticks: u64) -> u64 {
-        ticks * 1_000_000_000 / TICKS_PER_SEC
+        (ticks / 8) * 25 + (ticks % 8) * 25 / 8
     }
 
     /// Converts nanoseconds to hardware ticks.
     fn nanos_to_ticks(nanos: u64) -> u64 {
-        nanos * TICKS_PER_SEC / 1_000_000_000
+        (nanos / 25) * 8 + (nanos % 25) * 8 / 25
     }
 
     /// Return epoch offset in nanoseconds (wall time offset to monotonic clock start).
@@ -47,6 +50,9 @@ impl TimeIf for TimeIfImpl {
     /// A timer interrupt will be triggered at the specified monotonic time deadline (in nanoseconds).
     #[cfg(feature = "irq")]
     fn set_oneshot_timer(deadline_ns: u64) {
-        sbi_rt::set_timer(Self::nanos_to_ticks(deadline_ns));
+        // CPU 1 receives the periodic tick via the interrupt matrix.
+        if axplat::percpu::this_cpu_id() == 0 {
+            sbi_rt::set_timer(Self::nanos_to_ticks(deadline_ns));
+        }
     }
 }

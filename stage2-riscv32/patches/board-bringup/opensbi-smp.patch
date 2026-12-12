@@ -1,5 +1,5 @@
 diff --git a/opensbi/platform/esp32s31/platform.c b/opensbi/platform/esp32s31/platform.c
-index f4701ca..53f8a5b 100644
+index f4701ca..1691b44 100644
 --- a/opensbi/platform/esp32s31/platform.c
 +++ b/opensbi/platform/esp32s31/platform.c
 @@ -8,6 +8,8 @@
@@ -11,7 +11,7 @@ index f4701ca..53f8a5b 100644
  #include <sbi/sbi_ipi.h>
  #include <sbi/sbi_platform.h>
  #include <sbi/sbi_scratch.h>
-@@ -47,6 +49,25 @@
+@@ -47,6 +49,17 @@
  /* The two PMP regions of the root domain: 128 KiB code, 64 KiB data. */
  #define ESP32S31_FW_SIZE		0x00030000UL
  
@@ -23,21 +23,13 @@ index f4701ca..53f8a5b 100644
 +#define ESP32S31_SMP_HANDOFF_ADDR	0x2f04ff00UL
 +#define ESP32S31_SMP_HANDOFF_MAGIC	0x534d5031UL	/* "SMP1" */
 +
-+/*
-+ * The CLIC has one block per hart, 0x10000 apart, and hart 1 (the boot hart,
-+ * the one the rest of this file was written for) owns the low one: the timer
-+ * input and the S-mode window at 0x10a00000 are measured there.  M-mode
-+ * software interrupts are CLIC input 3 (mcause 3 = IRQ_M_SOFT).
-+ */
-+#define ESP32S31_CLIC_BLOCK(hartid)	(0x10800000UL + \
-+					 (1UL - (hartid)) * 0x10000UL)
-+#define ESP32S31_CLIC_INT_OFF		0x1000UL
++/* Each hart sees its own CLIC at the same base. Never access the remote window. */
 +#define ESP32S31_CLIC_IPI_ID		3
 +
  /* The TEE mode and APM registers: a domain region keeps them M-mode only. */
  #define ESP32S31_TEE_APM_BASE		0x20504000UL
  #define ESP32S31_TEE_APM_SIZE		0x1000UL
-@@ -231,16 +252,28 @@ static struct sbi_system_reset_device esp32s31_reset = {
+@@ -231,16 +244,28 @@ static struct sbi_system_reset_device esp32s31_reset = {
  	.system_reset = esp32s31_system_reset,
  };
  
@@ -68,7 +60,7 @@ index f4701ca..53f8a5b 100644
  
  	/* HP_APM puts the last word below region 2 into region 2: DMA can write it. */
  	if (sbi_scratch_thishart_ptr()->fw_size > ESP32S31_FW_SIZE - 4) {
-@@ -257,14 +290,36 @@ static int esp32s31_early_init(bool cold_boot)
+@@ -257,14 +282,36 @@ static int esp32s31_early_init(bool cold_boot)
  					    SBI_DOMAIN_MEMREGION_M_WRITABLE);
  }
  
@@ -106,7 +98,7 @@ index f4701ca..53f8a5b 100644
  	return 0;
  }
  
-@@ -326,8 +381,17 @@ static u64 esp32s31_timer_value(void)
+@@ -326,9 +373,18 @@ static u64 esp32s31_timer_value(void)
  	return ((u64)hi << 32) | lo;
  }
  
@@ -118,13 +110,15 @@ index f4701ca..53f8a5b 100644
 + */
  static void esp32s31_timer_event_start(u64 next_event)
  {
+-	/* Clear an old edge latch.  esp32s31_timer_init() set ATTR and IE. */
 +	if (current_hartindex() != 0)
 +		return;
 +
- 	/* Clear an old edge latch.  esp32s31_timer_init() set ATTR and IE. */
++	/* Clear an old edge latch.  The warm hook set ATTR and IE. */
  	reg_write8(ESP32S31_CLIC_IP(ESP32S31_CLIC_MTIMER_ID), 0);
  
-@@ -339,6 +403,9 @@ static void esp32s31_timer_event_start(u64 next_event)
+ 	/* High word first, at its maximum: no match on a half-written value. */
+@@ -339,12 +395,18 @@ static void esp32s31_timer_event_start(u64 next_event)
  
  static void esp32s31_timer_event_stop(void)
  {
@@ -134,39 +128,52 @@ index f4701ca..53f8a5b 100644
  	reg_write(ESP32S31_MTIMECMP_HI, 0xffffffffUL);
  	reg_write(ESP32S31_MTIMECMP_LO, 0xffffffffUL);
  	reg_write8(ESP32S31_CLIC_IP(ESP32S31_CLIC_MTIMER_ID), 0);
-@@ -356,23 +423,27 @@ static struct sbi_timer_device esp32s31_timer = {
- void sbi_timer_plat_sirq_set(void)
- {
- 	/* ATTR and CTL are configuration.  An interrupt only sets IP. */
--	reg_write8(ESP32S31_CLIC_IP(ESP32S31_CLIC_STIMER_ID), 1);
-+	reg_write8(ESP32S31_CLIC_BLOCK(current_hartid()) +
-+		   ESP32S31_CLIC_INT_OFF + 4UL * ESP32S31_CLIC_STIMER_ID, 1);
  }
  
- void sbi_timer_plat_sirq_clear(void)
- {
--	reg_write8(ESP32S31_CLIC_IP(ESP32S31_CLIC_STIMER_ID), 0);
-+	reg_write8(ESP32S31_CLIC_BLOCK(current_hartid()) +
-+		   ESP32S31_CLIC_INT_OFF + 4UL * ESP32S31_CLIC_STIMER_ID, 0);
++static int esp32s31_timer_warm_init(void);
++
+ static struct sbi_timer_device esp32s31_timer = {
++	.warm_init = esp32s31_timer_warm_init,
+ 	.name = "esp32s31-mtimer",
+ 	.timer_freq = ESP32S31_MTIMER_FREQ,
+ 	.timer_value = esp32s31_timer_value,
+@@ -384,7 +446,8 @@ static void esp32s31_clic_setup(int id, unsigned char attr)
+ 	reg_write8(ESP32S31_CLIC_IE(id), 1);
  }
  
- /* MIP.SSIP is not writable: SBI IPIs use CLIC input 1 (Linux does not). */
- void sbi_ipi_plat_sirq_set(void)
+-static int esp32s31_timer_init(void)
++/* OpenSBI calls the device warm hook on every hart, including cold boot. */
++static int esp32s31_timer_warm_init(void)
  {
--	reg_write8(ESP32S31_CLIC_IP(ESP32S31_CLIC_SSOFT_ID), 1);
-+	reg_write8(ESP32S31_CLIC_BLOCK(current_hartid()) +
-+		   ESP32S31_CLIC_INT_OFF + 4UL * ESP32S31_CLIC_SSOFT_ID, 1);
- }
+ 	int i;
  
- void sbi_ipi_plat_sirq_clear(void)
- {
--	reg_write8(ESP32S31_CLIC_IP(ESP32S31_CLIC_SSOFT_ID), 0);
-+	reg_write8(ESP32S31_CLIC_BLOCK(current_hartid()) +
-+		   ESP32S31_CLIC_INT_OFF + 4UL * ESP32S31_CLIC_SSOFT_ID, 0);
- }
+@@ -398,11 +461,22 @@ static int esp32s31_timer_init(void)
+ 		reg_write8(ESP32S31_CLIC_ATTR(i), ESP32S31_CLIC_ATTR_S_LEVEL);
+ 	}
  
- /* Set up one local input at the maximum level, and enable it. */
-@@ -429,8 +500,12 @@ static int esp32s31_timer_init(void)
+-	/* Enable the S-mode timer: a payload without a CLIC driver gets it. */
+-	esp32s31_clic_setup(ESP32S31_CLIC_MTIMER_ID, ESP32S31_CLIC_ATTR_M_EDGE);
+-	esp32s31_clic_setup(ESP32S31_CLIC_STIMER_ID, ESP32S31_CLIC_ATTR_S_EDGE);
++	/* A single comparator belongs to the boot hart. The other hart takes
++	 * its scheduler tick through a dedicated interrupt matrix input. */
++	if (current_hartindex() == 0) {
++		esp32s31_clic_setup(ESP32S31_CLIC_MTIMER_ID, ESP32S31_CLIC_ATTR_M_EDGE);
++		esp32s31_clic_setup(ESP32S31_CLIC_STIMER_ID, ESP32S31_CLIC_ATTR_S_EDGE);
++	} else {
++		reg_write8(ESP32S31_CLIC_IE(ESP32S31_CLIC_MTIMER_ID), 0);
++		reg_write8(ESP32S31_CLIC_IE(ESP32S31_CLIC_STIMER_ID), 0);
++	}
+ 	esp32s31_clic_setup(ESP32S31_CLIC_SSOFT_ID, ESP32S31_CLIC_ATTR_S_EDGE);
+ 
++	return 0;
++}
++
++static int esp32s31_timer_init(void)
++{
+ 	reg_write(ESP32S31_MTIMECTL, 1);
+ 	esp32s31_timer_event_stop();
+ 	sbi_timer_set_device(&esp32s31_timer);
+@@ -429,8 +503,12 @@ static int esp32s31_timer_init(void)
  #define ESP32S31_SBI_CACHE_WBACK_INV	3
  #define ESP32S31_SBI_ICACHE_SYNC	4
  
@@ -181,7 +188,7 @@ index f4701ca..53f8a5b 100644
  
  /* Erratum: a single write-back can lose part of the range, so run it twice. */
  static void esp32s31_cache_sync(unsigned long map, unsigned long op,
-@@ -438,7 +513,7 @@ static void esp32s31_cache_sync(unsigned long map, unsigned long op,
+@@ -438,7 +516,7 @@ static void esp32s31_cache_sync(unsigned long map, unsigned long op,
  {
  	int pass, passes = op == ESP32S31_CACHE_INVALIDATE ? 1 : 2;
  
@@ -190,7 +197,7 @@ index f4701ca..53f8a5b 100644
  		;
  	reg_write(ESP32S31_CACHE_SYNC_MAP, map);
  	reg_write(ESP32S31_CACHE_SYNC_ADDR, addr);
-@@ -449,7 +524,85 @@ static void esp32s31_cache_sync(unsigned long map, unsigned long op,
+@@ -449,7 +527,83 @@ static void esp32s31_cache_sync(unsigned long map, unsigned long op,
  			 ESP32S31_CACHE_SYNC_DONE))
  			;
  	}
@@ -232,7 +239,7 @@ index f4701ca..53f8a5b 100644
 +/*
 + * IPI: publish the HSM start request and wake the target.
 + *
-+ * Writing the CLIC block of the other hart (0x1080_0000 + hart * 0x10000)
++ * Writing the CLIC block of the other hart (local base + 0x10000)
 + * stalls the bus on this revision, so only the write-back runs here.  The
 + * warm boot path polls the state word (sbi_hsm_read_state) without WFI, so it
 + * picks the request up as soon as it is in memory.
@@ -246,9 +253,7 @@ index f4701ca..53f8a5b 100644
 +
 +static void esp32s31_ipi_clear(void)
 +{
-+	unsigned long base = ESP32S31_CLIC_BLOCK(current_hartid());
-+
-+	reg_write8(base + ESP32S31_CLIC_INT_OFF + 4UL * ESP32S31_CLIC_IPI_ID, 0);
++	reg_write8(ESP32S31_CLIC_IP(ESP32S31_CLIC_IPI_ID), 0);
 +}
 +
 +static struct sbi_ipi_device esp32s31_ipi = {
@@ -277,7 +282,7 @@ index f4701ca..53f8a5b 100644
  }
  
  /* D-cache op, then I-cache op of this hart (fence.i does not invalidate). */
-@@ -507,17 +660,26 @@ const struct sbi_platform_operations platform_ops = {
+@@ -507,17 +661,26 @@ const struct sbi_platform_operations platform_ops = {
  	.vendor_ext_provider = esp32s31_vendor_ext,
  };
  

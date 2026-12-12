@@ -10,11 +10,9 @@
 //! directions. Descriptors and frame buffers come from the internal-SRAM DMA
 //! pool (see [`crate::dma`]), so no cache maintenance is needed.
 //!
-//! References are the Linux port of this chip: `dwmac-esp32s31.c` (RGMII and
-//! clock glue), `stmmac` (MAC/DMA/descriptor layout), and the board device
-//! tree (`phy-mode = "rgmii-id"`, PHY at address 0, reset on GPIO7).
+//! The S31 register map and startup sequence follow ESP-IDF's emac_ll.h,
+//! emac_hal.h and emac_hal.c. Board wiring follows esp32s31_coreboard1.dts.
 
-use core::sync::atomic::Ordering;
 use core::time::Duration;
 
 use axhal::mem::{pa, phys_to_virt};
@@ -29,8 +27,6 @@ const EMAC_BASE: usize = 0x2035_0000;
 
 const GMAC_CONTROL: usize = EMAC_BASE + 0x0000;
 const GMAC_FRAME_FILTER: usize = EMAC_BASE + 0x0004;
-const GMAC_HASH_HIGH: usize = EMAC_BASE + 0x0008;
-const GMAC_HASH_LOW: usize = EMAC_BASE + 0x000c;
 const GMAC_MII_ADDR: usize = EMAC_BASE + 0x0010;
 const GMAC_MII_DATA: usize = EMAC_BASE + 0x0014;
 const GMAC_VERSION: usize = EMAC_BASE + 0x0020;
@@ -52,12 +48,6 @@ const DMA_RX_WATCHDOG: usize = EMAC_BASE + 0x1024;
 const DMA_CUR_TX_BUF_ADDR: usize = EMAC_BASE + 0x1050;
 const DMA_CUR_RX_BUF_ADDR: usize = EMAC_BASE + 0x1054;
 const DMA_HW_FEATURE: usize = EMAC_BASE + 0x1058;
-
-// MMC 发送计数（DWMAC1000 布局）：用来判断 MAC 到底有没有把帧发出去。
-const MMC_CONTROL: usize = EMAC_BASE + 0x0700;
-const MMC_TX_FRAMECOUNT_GB: usize = EMAC_BASE + 0x0718;
-const MMC_TX_UNDERFLOW: usize = EMAC_BASE + 0x0748;
-const MMC_RX_FRAMECOUNT_GB: usize = EMAC_BASE + 0x0784;
 
 const CNNT_BASE: usize = 0x2035_9000;
 const CNNT_HP_EMAC_CTRL: usize = CNNT_BASE + 0x3c;
@@ -95,8 +85,6 @@ const PIN_PHY_RST: usize = 7;
 const CNNT_IO_MUX_CTRL: usize = 0x2058_83f4;
 const CNNT_IO_MUX_GMAC: u32 = 1 << 1;
 
-/// An IO-MUX input: the peripheral input is taken from the pad directly.
-const IN_SEL_IOMUX: u32 = 0x80;
 /// A GPIO-matrix input: bits 8:0 hold the pin number.
 const IN_SEL_MATRIX: u32 = 0x200;
 
@@ -112,11 +100,6 @@ const RGMII_INPUTS: [(usize, u32); 6] = [
 /// RGMII transmit pins (IO MUX function 2, no matrix route needed).
 const RGMII_OUTPUTS: [usize; 6] = [13, 12, 8, 9, 10, 11]; // TXC, TX_CTL, TXD0..3
 
-/// GPIO-matrix input signal of the GMAC transmit clock. The receive signals
-/// are 178 (RXDV), 179..182 (RXD0..3) and 184 (RX_CLK); 183 is RXER, and the
-/// TX clock input is 185 (the MAC takes it back from the TXC pad).
-const SIG_GMAC_TX_CLK: u32 = 185;
-
 /// MDC divider for the ~100 MHz CSR clock: 5 = divide by 124 (~0.8 MHz).
 const MDIO_CSRCLK: u32 = 5;
 
@@ -124,47 +107,31 @@ const MDIO_CSRCLK: u32 = 5;
 const XTAL_HZ: u64 = 40_000_000;
 
 // MAC control bits.
-const MAC_RE: u32 = 1 << 0;
-const MAC_TE: u32 = 1 << 1;
+// S31 GMACCONFIG[1:0] selects the preamble length.
+const MAC_RE: u32 = 1 << 2;
+const MAC_TE: u32 = 1 << 3;
 const MAC_DM: u32 = 1 << 11;
 const MAC_FES: u32 = 1 << 14;
 const MAC_PS: u32 = 1 << 15;
 const MAC_LM: u32 = 1 << 12;
-const MAC_DCRS: u32 = 1 << 16;
-const MAC_BE: u32 = 1 << 21;
-const MAC_JD: u32 = 1 << 22;
-
-// Frame filter bits.
-const FF_PR: u32 = 1 << 0;
-const FF_RA: u32 = 1 << 31;
+const MAC_IPC: u32 = 1 << 10;
 
 // DMA bus mode.
 const DMA_SWR: u32 = 1 << 0;
 const DMA_ATDS: u32 = 1 << 7;
-const DMA_USP: u32 = 1 << 23;
+const DMA_MB: u32 = 1 << 26;
 const DMA_AAL: u32 = 1 << 25;
 
 // DMA operation mode.
 const DMA_OP_SR: u32 = 1 << 1;
 const DMA_OP_ST: u32 = 1 << 13;
-/// Transmit store-and-forward: the DMA hands a frame to the MAC only when the
-/// whole frame sits in the TX FIFO.  Bit 21 of DMA_CONTROL (stmmac calls it
-/// DMA_CONTROL_TSF); bit 25 is the TSO enable, not this.
-const DMA_OP_TSF: u32 = 1 << 21;
-/// Flush the transmit FIFO.  The MAC reads the FIFO from the head and looks
-/// for the SOP marker; stale words from before the reset leave it waiting for
-/// a start of packet that never comes.
+const DMA_OP_OSF: u32 = 1 << 2;
 const DMA_OP_FTF: u32 = 1 << 20;
-/// Receive threshold 128 bytes (RTC field, bits 4:3).
-const DMA_OP_RTC_128: u32 = 0x18;
-/// Transmit threshold 64 bytes (TTC field, bits 16:14).  A complete frame
-/// that stays below the threshold is never handed to the MAC, which then waits
-/// for a start of packet forever, so keep it at the minimum.
-const DMA_OP_TTC_64: u32 = 0;
 
 // Descriptor status bits (enhanced and normal share these positions).
 const DES0_OWN: u32 = 1 << 31;
 const DES0_ES: u32 = 1 << 15;
+const DES0_FS: u32 = 1 << 9;
 const DES0_LS: u32 = 1 << 8;
 const DES0_FL_SHIFT: u32 = 16;
 const DES0_FL_MASK: u32 = 0x3fff << DES0_FL_SHIFT;
@@ -172,19 +139,16 @@ const DES0_FL_MASK: u32 = 0x3fff << DES0_FL_SHIFT;
 // TX descriptor control bits.
 const TDES0_FS: u32 = 1 << 28;
 const TDES0_LS: u32 = 1 << 29;
-/// Enhanced TX descriptor: second address chained (TDES3 points at the next
-/// descriptor).  ESP-IDF's ESP32-S31 EMAC driver sets this on every TX
-/// descriptor; a ring-only descriptor with TDES3 = 0 leaves the DMA without a
-/// next address and the transmit engine never starts.
-const TDES0_TCH: u32 = 1 << 24;
+/// TDES3 points to the next descriptor. Bit 24 controls CRC replacement.
+const TDES0_TCH: u32 = 1 << 20;
 /// Enhanced RX descriptor: second address chained (RDES3 = next descriptor).
 const ERDES1_SAC: u32 = 1 << 14;
 
 const RX_DESCS: usize = 16;
 const TX_DESCS: usize = 8;
 const BUF_SIZE: usize = 1536;
-/// Largest descriptor: the alternate (enhanced) size is 8 words.
-const DESC_MAX_SIZE: usize = 32;
+/// ESP32-S31 enhanced descriptors contain eight 32-bit words.
+const DESC_SIZE: usize = 32;
 
 /// Locally administered address; the chip has no MAC in efuse we can rely on.
 const MAC_ADDR: [u8; 6] = [0x02, 0x53, 0x31, 0x00, 0x00, 0x01];
@@ -216,21 +180,27 @@ fn log(msg: &str) {
     axhal::console::write_bytes(msg.as_bytes());
 }
 
+// Order SRAM data, descriptor ownership and MMIO, including device I/O.
 #[inline]
-fn dget(base: usize, stride: usize, idx: usize, word: usize) -> u32 {
-    unsafe { core::ptr::read_volatile((base + idx * stride + word * 4) as *const u32) }
+fn dma_fence() {
+    unsafe { core::arch::asm!("fence iorw, iorw", options(nostack)) }
 }
 
 #[inline]
-fn dset(base: usize, stride: usize, idx: usize, word: usize, value: u32) {
-    unsafe { core::ptr::write_volatile((base + idx * stride + word * 4) as *mut u32, value) }
+fn dget(base: usize, idx: usize, word: usize) -> u32 {
+    unsafe { core::ptr::read_volatile((base + idx * DESC_SIZE + word * 4) as *const u32) }
+}
+
+#[inline]
+fn dset(base: usize, idx: usize, word: usize, value: u32) {
+    unsafe { core::ptr::write_volatile((base + idx * DESC_SIZE + word * 4) as *mut u32, value) }
 }
 
 // ---------------------------------------------------------------------------
 // Clock, pads, MDIO and PHY
 // ---------------------------------------------------------------------------
 
-fn io_mux(pin: usize, func: u32, input: bool) {
+fn io_mux(pin: usize, func: u32) {
     let addr = IO_MUX_BASE + 4 * pin;
     let mut v = rd(addr);
     v = (v & !(0x7 << 12)) | (func << 12);
@@ -239,7 +209,6 @@ fn io_mux(pin: usize, func: u32, input: bool) {
     // MAC's clock and data paths back through it, so clearing FUN_IE on an
     // output pad can starve the MAC's transmit engine even though the pad
     // itself still toggles.
-    let _ = input;
     v |= 1 << 9;
     wr(addr, v);
 }
@@ -250,10 +219,11 @@ fn gpio_matrix_out(pin: usize, signal: u32) {
 }
 
 fn gpio_matrix_in(pin: usize, signal: u32) {
-    // The vendor pinctrl binding routes the RGMII inputs with MATRIX_IN /
-    // IOMUX_IN, i.e. "matrix input, from this pin" (0x200 | pin); the plain
-    // IO MUX route (0x80) leaves the GMAC without its RX clock and data.
-    wr(GPIO_FUNC_IN_SEL + 4 * signal as usize, IN_SEL_MATRIX | pin as u32);
+    // RGMII inputs and MDIO use the tested CoreBoard-1 matrix routing.
+    wr(
+        GPIO_FUNC_IN_SEL + 4 * signal as usize,
+        IN_SEL_MATRIX | pin as u32,
+    );
 }
 
 /// Enables the EMAC bus clock and pulses the block reset.
@@ -276,11 +246,11 @@ fn rgmii_init() {
     wr(CNNT_IO_MUX_CTRL, sel | CNNT_IO_MUX_GMAC);
 
     for (pin, sig) in RGMII_INPUTS {
-        io_mux(pin, 2, true);
+        io_mux(pin, 2);
         gpio_matrix_in(pin, sig);
     }
     for pin in RGMII_OUTPUTS {
-        io_mux(pin, 2, false);
+        io_mux(pin, 2);
     }
     // The vendor device tree keeps the TX clock inside the SoC: the glue feeds
     // the MAC from EMAC_REF and only drives TXC out on the pad, so the TX clock
@@ -335,19 +305,15 @@ fn mpll_hz() -> u64 {
 }
 
 fn mdio_init() {
-    io_mux(PIN_MDC, 1, false);
-    io_mux(PIN_MDIO, 1, true);
+    io_mux(PIN_MDC, 1);
+    io_mux(PIN_MDIO, 1);
     gpio_matrix_out(PIN_MDC, SIG_MDC_OUT);
     gpio_matrix_out(PIN_MDIO, SIG_MDO_OUT);
-    // MDIO is the one GMAC signal that goes through the GPIO matrix.
-    wr(
-        GPIO_FUNC_IN_SEL + 4 * SIG_MDI_IN as usize,
-        IN_SEL_MATRIX | PIN_MDIO as u32,
-    );
+    gpio_matrix_in(PIN_MDIO, SIG_MDI_IN);
 }
 
 fn phy_reset() {
-    io_mux(PIN_PHY_RST, 1, false);
+    io_mux(PIN_PHY_RST, 1);
     wr(GPIO_FUNC_OUT_SEL + 4 * PIN_PHY_RST, SIG_GPIO_OUT);
     wr(GPIO_ENABLE_W1TS, 1 << PIN_PHY_RST);
     // YT8531 reset is active low: 10 ms low, then 50 ms before MDIO.
@@ -408,7 +374,8 @@ fn find_phy() -> Option<u32> {
     for addr in 0..32u32 {
         let id1 = mdio_read(addr, 2).unwrap_or(0xffff);
         let id2 = mdio_read(addr, 3).unwrap_or(0xffff);
-        if id2 != 0xffff && (id1 != 0xffff || id2 != 0) {
+        // The delay and resolved link registers below are specific to YT8531.
+        if id1 == 0x4f51 && id2 & 0xfff0 == 0xe910 {
             log(&alloc::format!(
                 "[s31-eth] PHY at addr {addr}: id1=0x{id1:04x} id2=0x{id2:04x}\r\n"
             ));
@@ -431,7 +398,7 @@ fn yt8531_patch(addr: u32) {
         let _ = phy_ext_write(addr, 0xa001, v);
     }
     if let Ok(mut v) = phy_ext_read(addr, 0xa003) {
-        v = (v & !0x00ff) | (13 << 4) | 13; // TX and RX ~1.95 ns
+        v = (v & !0x00ff) | (13 << 4) | 13; // TX delays at 10/100 and 1000 Mbps
         let _ = phy_ext_write(addr, 0xa003, v);
     }
 }
@@ -442,24 +409,23 @@ fn phy_start_autoneg(addr: u32) {
     let _ = mdio_write(addr, 0, 0x1300); // autoneg enable + restart
 }
 
-/// Reads the resolved link from the PHY: (up, speed, full duplex).
+/// YT8531 PHY-specific status (0x11) reports the negotiated mode.
+/// The speed bits in BMSR and extended status are local capabilities.
 fn phy_link(addr: u32) -> (bool, u32, bool) {
-    let bmsr = mdio_read(addr, 1).unwrap_or(0);
-    if bmsr & (1 << 2) == 0 {
+    const LINK: u16 = 1 << 10;
+    const RESOLVED: u16 = 1 << 11;
+    const FULL_DUPLEX: u16 = 1 << 13;
+    let status = mdio_read(addr, 0x11).unwrap_or(0);
+    if status & (LINK | RESOLVED) != (LINK | RESOLVED) {
         return (false, 0, false);
     }
-    let gb = mdio_read(addr, 0x0f).unwrap_or(0);
-    if gb & (1 << 15) != 0 {
-        return (true, 1000, true);
-    }
-    let full = bmsr & (1 << 13) != 0;
-    if bmsr & (1 << 6) != 0 {
-        (true, 100, full)
-    } else if bmsr & (1 << 5) != 0 {
-        (true, 10, full)
-    } else {
-        (true, 100, full)
-    }
+    let speed = match status >> 14 {
+        0 => 10,
+        1 => 100,
+        2 => 1000,
+        _ => return (false, 0, false),
+    };
+    (true, speed, status & FULL_DUPLEX != 0)
 }
 
 // ---------------------------------------------------------------------------
@@ -470,9 +436,7 @@ fn phy_link(addr: u32) -> (bool, u32, bool) {
 /// cache maintenance is involved.
 pub struct Eth {
     rx_base: usize,
-    rx_stride: usize,
     tx_base: usize,
-    tx_stride: usize,
     rx_ring_paddr: usize,
     tx_ring_paddr: usize,
     rx_buf_paddr: usize,
@@ -537,9 +501,7 @@ impl Eth {
 
         let mut eth = Eth {
             rx_base: 0,
-            rx_stride: DESC_MAX_SIZE,
             tx_base: 0,
-            tx_stride: DESC_MAX_SIZE,
             rx_ring_paddr: 0,
             tx_ring_paddr: 0,
             rx_buf_paddr: 0,
@@ -550,9 +512,10 @@ impl Eth {
             tx_head: 0,
             mac: MAC_ADDR,
             phy_addr,
-            link_up: true,
-            speed: link.1,
-            duplex_full: link.2,
+            link_up: link.0,
+            // Provide a local full-duplex clock for the offline self-test.
+            speed: if link.0 { link.1 } else { 100 },
+            duplex_full: !link.0 || link.2,
             tx_frames: 0,
             tx_errors: 0,
             rx_frames: 0,
@@ -563,17 +526,18 @@ impl Eth {
             log("[s31-eth] out of DMA memory in the SRAM pool\r\n");
             return None;
         }
-        // The DMA software reset also resets the MAC side of the block (its
-        // control and filter registers read back zero afterwards), so the DMA
-        // comes first and the MAC is configured once the reset is done.
-        eth.dma_init();
+        // Software reset affects both blocks. Configure everything with the
+        // engines stopped, including the negotiated RGMII reference clock.
+        Self::reset()?;
         eth.mac_init();
+        Self::dma_init()?;
         eth.apply_link();
+        eth.start();
         Some(eth)
     }
 
     fn alloc_rings(&mut self) -> bool {
-        let Some(rings) = dma::alloc_coherent(RX_DESCS * DESC_MAX_SIZE + TX_DESCS * DESC_MAX_SIZE, 64)
+        let Some(rings) = dma::alloc_coherent(RX_DESCS * DESC_SIZE + TX_DESCS * DESC_SIZE, 64)
         else {
             return false;
         };
@@ -585,9 +549,9 @@ impl Eth {
         };
 
         self.rx_base = rings.vaddr;
-        self.tx_base = rings.vaddr + RX_DESCS * DESC_MAX_SIZE;
+        self.tx_base = rings.vaddr + RX_DESCS * DESC_SIZE;
         self.rx_ring_paddr = rings.paddr;
-        self.tx_ring_paddr = rings.paddr + RX_DESCS * DESC_MAX_SIZE;
+        self.tx_ring_paddr = rings.paddr + RX_DESCS * DESC_SIZE;
         self.rx_buf_paddr = rx_buf.paddr;
         self.rx_buf_vaddr = rx_buf.vaddr;
         self.tx_buf_paddr = tx_buf.paddr;
@@ -596,172 +560,105 @@ impl Eth {
         log(&alloc::format!(
             "[s31-eth] DMA rings in SRAM: rx=0x{:08x} tx=0x{:08x} size={} KiB\r\n",
             rings.paddr,
-            rings.paddr + RX_DESCS * DESC_MAX_SIZE,
+            rings.paddr + RX_DESCS * DESC_SIZE,
             (rings.size + rx_buf.size + tx_buf.size) / 1024
         ));
         true
     }
 
-    fn mac_init(&mut self) {
-        let version = rd(GMAC_VERSION);
-        let hw = rd(DMA_HW_FEATURE);
-        log(&alloc::format!(
-            "[s31-eth] MAC version=0x{version:08x} DMA hw_feature=0x{hw:08x} enh={}\r\n",
-            (hw >> 24) & 1
-        ));
+    fn reset() -> Option<()> {
+        wr(DMA_BUS_MODE, rd(DMA_BUS_MODE) | DMA_SWR);
+        for _ in 0..100 {
+            if rd(DMA_BUS_MODE) & DMA_SWR == 0 {
+                return Some(());
+            }
+            axtask::sleep(Duration::from_millis(1));
+        }
+        log("[s31-eth] DMA reset timeout\r\n");
+        None
+    }
 
-        let mut ctrl = rd(GMAC_CONTROL);
-        ctrl |= MAC_BE | MAC_JD | MAC_DCRS;
-        wr(GMAC_CONTROL, ctrl);
+    fn mac_init(&self) {
+        // Seven-byte preamble, 96-bit IFG, watchdog and jabber timers on.
+        // Keep broadcast and station filtering, with RX checksum offload.
+        wr(GMAC_INT_MASK, u32::MAX);
+        wr(GMAC_CONTROL, MAC_PS | MAC_FES | MAC_DM | MAC_IPC);
+        wr(GMAC_FRAME_FILTER, 0);
 
         // Perfect filter for our station address.
         let [m0, m1, m2, m3, m4, m5] = self.mac;
-        wr(
-            GMAC_ADDR0_HIGH,
-            ((m5 as u32) << 8 | m4 as u32) | (1 << 31),
-        );
+        wr(GMAC_ADDR0_HIGH, ((m5 as u32) << 8 | m4 as u32) | (1 << 31));
         wr(
             GMAC_ADDR0_LOW,
             (m3 as u32) << 24 | (m2 as u32) << 16 | (m1 as u32) << 8 | m0 as u32,
         );
+    }
 
-        // Bring-up receives everything; the stack filters later.
-        wr(GMAC_HASH_HIGH, 0);
-        wr(GMAC_HASH_LOW, 0);
-        wr(GMAC_FRAME_FILTER, FF_PR | FF_RA);
-
-        // Mask RGMII/PCS link and timestamp interrupts; the driver polls.
-        wr(GMAC_INT_MASK, (1 << 0) | (1 << 1) | (1 << 2) | (1 << 9));
-
-        log(&alloc::format!(
-            "[s31-eth] mac_init done: ctrl=0x{:08x} addr0=0x{:08x}/0x{:08x} ff=0x{:08x}\r\n",
-            rd(GMAC_CONTROL),
-            rd(GMAC_ADDR0_HIGH),
-            rd(GMAC_ADDR0_LOW),
-            rd(GMAC_FRAME_FILTER)
-        ));
+    fn dma_init() -> Option<()> {
+        // Both thresholds are 64 bytes. RX has only 256 bytes of FIFO.
+        // Wait for the flush to complete before another operation-mode write.
+        wr(DMA_CONTROL, DMA_OP_FTF);
+        for _ in 0..200_000 {
+            if rd(DMA_CONTROL) & DMA_OP_FTF == 0 {
+                wr(DMA_CONTROL, DMA_OP_OSF);
+                // Shared 16-beat PBL, no x8 multiplier on the S31 AXI bus.
+                wr(DMA_BUS_MODE, DMA_MB | DMA_AAL | (16 << 8) | DMA_ATDS);
+                return Some(());
+            }
+            core::hint::spin_loop();
+        }
+        log("[s31-eth] TX FIFO flush timeout\r\n");
+        None
     }
 
     fn rx_ring_init(&mut self) {
         for i in 0..RX_DESCS {
             let buf = self.rx_buf_paddr + i * BUF_SIZE;
-            let next = self.rx_ring_paddr + ((i + 1) % RX_DESCS) * self.rx_stride;
+            let next = self.rx_ring_paddr + ((i + 1) % RX_DESCS) * DESC_SIZE;
             // Chained: RDES3 holds the next descriptor, RDES1 bit 14 marks it.
-            dset(self.rx_base, self.rx_stride, i, 3, next as u32);
-            dset(self.rx_base, self.rx_stride, i, 2, buf as u32);
-            dset(self.rx_base, self.rx_stride, i, 1, BUF_SIZE as u32 | ERDES1_SAC);
-            dset(self.rx_base, self.rx_stride, i, 0, DES0_OWN);
+            dset(self.rx_base, i, 3, next as u32);
+            dset(self.rx_base, i, 2, buf as u32);
+            dset(self.rx_base, i, 1, BUF_SIZE as u32 | ERDES1_SAC);
+            dset(self.rx_base, i, 0, DES0_OWN);
         }
         self.rx_cur = 0;
     }
 
     fn tx_ring_init(&mut self) {
         for i in 0..TX_DESCS {
-            for w in 0..4 {
-                dset(self.tx_base, self.tx_stride, i, w, 0);
-            }
-            let next = self.tx_ring_paddr + ((i + 1) % TX_DESCS) * self.tx_stride;
-            dset(self.tx_base, self.tx_stride, i, 3, next as u32);
+            let next = self.tx_ring_paddr + ((i + 1) % TX_DESCS) * DESC_SIZE;
+            let buf = self.tx_buf_paddr + i * BUF_SIZE;
+            dset(self.tx_base, i, 3, next as u32);
+            dset(self.tx_base, i, 2, buf as u32);
+            dset(self.tx_base, i, 1, BUF_SIZE as u32);
+            dset(self.tx_base, i, 0, TDES0_TCH);
         }
         self.tx_head = 0;
     }
 
-    fn dma_init(&mut self) {
-        // 1. Software reset. A revision that does not run its DMA clock keeps
-        //    SWR set, so log the value and never let it block the bring-up:
-        //    the loader never used the DMA, the block reset already cleared
-        //    the registers.
-        let before = rd(DMA_BUS_MODE);
-        wr(DMA_BUS_MODE, before | DMA_SWR);
-        let mut after = before;
-        let mut waited = 0u32;
-        for _ in 0..100 {
-            after = rd(DMA_BUS_MODE);
-            if after & DMA_SWR == 0 {
-                break;
-            }
-            axtask::sleep(Duration::from_millis(1));
-            waited += 1;
-        }
-        log(&alloc::format!(
-            "[s31-eth] DMA reset: before=0x{before:08x} after=0x{after:08x} waited={waited}ms \
-             emac_sys=0x{:08x} cnnt_ref=0x{:08x} gmac=0x{:08x} mac_debug=0x{:08x}\r\n",
-            rd(HP_SYS_EMAC_CTRL0),
-            rd(CNNT_EMAC_REF_CTRL),
-            rd(CNNT_GMAC_CTRL0),
-            rd(GMAC_DEBUG)
-        ));
-        if after & DMA_SWR != 0 {
-            wr(DMA_BUS_MODE, after & !DMA_SWR);
-        }
-
-        // 2. Burst length 16 in both directions, address-aligned beats.
-        //    The alternate descriptor size is fixed by the hardware.
-        let hw = rd(DMA_HW_FEATURE);
-        let enh = hw == 0 || (hw >> 24) & 1 != 0;
-        self.rx_stride = if enh { 32 } else { 16 };
-        self.tx_stride = self.rx_stride;
-        let mut bus = (16 << 8) | (16 << 17) | DMA_USP | DMA_AAL;
-        if enh {
-            bus |= DMA_ATDS;
-        }
-        wr(DMA_BUS_MODE, bus);
-
-        // 3. Descriptor rings. The DMA needs the physical addresses; the CPU
-        //    reaches the same memory through the MMIO window.
+    fn start(&mut self) {
         self.rx_ring_init();
         self.tx_ring_init();
+        dma_fence();
         wr(DMA_RCV_BASE_ADDR, self.rx_ring_paddr as u32);
         wr(DMA_TX_BASE_ADDR, self.tx_ring_paddr as u32);
-
-        // 4. Flush the transmit FIFO.  Leftover words keep the MAC waiting for
-        //    a start-of-packet marker that never arrives (TFCSTS = 2 with a
-        //    non-empty FIFO and no frame count), so do it before any traffic.
-        let level_before = (rd(DMA_STATUS) >> 16) & 0x1ff;
-        wr(DMA_CONTROL, rd(DMA_CONTROL) | DMA_OP_FTF);
-        let mut flush_waited = 0u32;
-        for _ in 0..200_000 {
-            if rd(DMA_CONTROL) & DMA_OP_FTF == 0 {
-                break;
-            }
-            flush_waited += 1;
-            core::hint::spin_loop();
-        }
-        log(&alloc::format!(
-            "[s31-eth] tx fifo flush: level {} -> {}, waited={}\r\n",
-            level_before,
-            (rd(DMA_STATUS) >> 16) & 0x1ff,
-            flush_waited
-        ));
-
-        // 5. Threshold mode for RX: the RX FIFO is smaller than a 1500-byte
-        //    frame, so store-and-forward cannot be used there.  TX uses
-        //    store-and-forward: it keeps a partially fetched frame away from
-        //    the MAC, which otherwise aborts on a FIFO underflow and never
-        //    writes a status back.  Flow control stays off (needs a 4 KiB FIFO).
-        let op = DMA_OP_RTC_128 | DMA_OP_TTC_64 | DMA_OP_TSF;
-        wr(DMA_CONTROL, op);
         wr(DMA_RX_WATCHDOG, 0);
-        wr(DMA_INTR_ENA, 0);
+        wr(DMA_INTR_ENA, 0); // Polled driver
+        wr(DMA_STATUS, u32::MAX);
 
-        // 5. Start the DMA and the MAC.
-        wr(DMA_CONTROL, op | DMA_OP_SR | DMA_OP_ST);
-        wr(DMA_RCV_POLL_DEMAND, 1);
-        let mut ctrl = rd(GMAC_CONTROL);
-        ctrl |= MAC_RE | MAC_TE;
-        wr(GMAC_CONTROL, ctrl);
+        // emac_hal_start: starting TX DMA before MAC TE can hang the MAC.
+        wr(GMAC_CONTROL, rd(GMAC_CONTROL) | MAC_TE);
+        wr(DMA_CONTROL, rd(DMA_CONTROL) | DMA_OP_ST);
+        wr(DMA_CONTROL, rd(DMA_CONTROL) | DMA_OP_SR);
+        wr(GMAC_CONTROL, rd(GMAC_CONTROL) | MAC_RE);
 
-        axtask::sleep(Duration::from_millis(5));
         log(&alloc::format!(
-            "[s31-eth] DMA up: bus_mode=0x{:08x} op=0x{:08x} status=0x{:08x} \
-             cur_rx=0x{:08x} cur_tx=0x{:08x} mac_ctrl=0x{:08x} ff=0x{:08x}\r\n",
+            "[s31-eth] GMAC=0x{:08x} hw=0x{:08x} bus=0x{:08x} op=0x{:08x} mac=0x{:08x}\r\n",
+            rd(GMAC_VERSION),
+            rd(DMA_HW_FEATURE),
             rd(DMA_BUS_MODE),
             rd(DMA_CONTROL),
-            rd(DMA_STATUS),
-            rd(DMA_CUR_RX_BUF_ADDR),
-            rd(DMA_CUR_TX_BUF_ADDR),
-            rd(GMAC_CONTROL),
-            rd(GMAC_FRAME_FILTER)
+            rd(GMAC_CONTROL)
         ));
     }
 
@@ -797,7 +694,7 @@ impl Eth {
     /// Re-reads the PHY and applies a speed change.
     pub fn poll_link(&mut self) {
         let (up, speed, full) = phy_link(self.phy_addr);
-        if up != self.link_up || (up && speed != self.speed) {
+        if up != self.link_up || (up && (speed != self.speed || full != self.duplex_full)) {
             log(&alloc::format!(
                 "[s31-eth] link {}: {} Mbps {} duplex\r\n",
                 if up { "up" } else { "down" },
@@ -815,24 +712,26 @@ impl Eth {
 
     /// Fills the next TX descriptor and rings the doorbell.
     fn start_tx(&mut self, frame: &[u8]) -> Option<usize> {
-        if frame.len() > BUF_SIZE {
+        if frame.is_empty() || frame.len() > BUF_SIZE {
             return None;
         }
         let i = self.tx_head;
+        if dget(self.tx_base, i, 0) & DES0_OWN != 0 {
+            self.tx_errors += 1;
+            return None;
+        }
+        dma_fence();
         let va = self.tx_buf_vaddr + i * BUF_SIZE;
         unsafe {
             core::ptr::copy_nonoverlapping(frame.as_ptr(), va as *mut u8, frame.len());
         }
-        let buf = self.tx_buf_paddr + i * BUF_SIZE;
-        dset(self.tx_base, self.tx_stride, i, 1, frame.len() as u32);
-        dset(self.tx_base, self.tx_stride, i, 2, buf as u32);
-        // des3 keeps the next-descriptor address written by tx_ring_init.
-        let mut des0 = DES0_OWN | TDES0_FS | TDES0_LS | TDES0_TCH;
-        dset(self.tx_base, self.tx_stride, i, 0, des0);
-        // The descriptor is in normal memory and the doorbell is device
-        // memory: order the two before the DMA may read them.
-        core::sync::atomic::fence(Ordering::SeqCst);
-        wr(DMA_XMT_POLL_DEMAND, 1);
+        dset(self.tx_base, i, 1, frame.len() as u32);
+        let flags = TDES0_FS | TDES0_LS | TDES0_TCH;
+        dma_fence();
+        dset(self.tx_base, i, 0, flags | DES0_OWN);
+        self.tx_head = (i + 1) % TX_DESCS;
+        dma_fence();
+        wr(DMA_XMT_POLL_DEMAND, 0);
         Some(i)
     }
 
@@ -841,57 +740,32 @@ impl Eth {
     fn wait_tx(&mut self, i: usize, rounds: u32) -> bool {
         for _ in 0..rounds {
             for _ in 0..200_000 {
-                if dget(self.tx_base, self.tx_stride, i, 0) & DES0_OWN == 0 {
-                    let status = dget(self.tx_base, self.tx_stride, i, 0);
-                    self.tx_head = (i + 1) % TX_DESCS;
+                let status = dget(self.tx_base, i, 0);
+                if status & DES0_OWN == 0 {
                     if status & DES0_ES != 0 {
                         self.tx_errors += 1;
-                        log(&alloc::format!("[s31-eth] tx error: tdes0=0x{status:08x}\r\n"));
+                        log(&alloc::format!(
+                            "[s31-eth] tx error: tdes0=0x{status:08x}\r\n"
+                        ));
                         return false;
                     }
                     self.tx_frames += 1;
-                    dset(self.tx_base, self.tx_stride, i, 0, 0);
                     return true;
                 }
                 core::hint::spin_loop();
             }
-            core::sync::atomic::fence(Ordering::SeqCst);
-            wr(DMA_XMT_POLL_DEMAND, 1);
+            dma_fence();
+            wr(DMA_XMT_POLL_DEMAND, 0);
         }
         self.tx_errors += 1;
-        // 发送超时时把 MMC 的发送计数与 FIFO 水位打出来：
-        // 帧计数不增长说明 MAC 根本没发；下溢计数增长说明 DMA 没喂够数据。
         log(&alloc::format!(
-            "[s31-eth] tx timeout: tdes0=0x{:08x} dma_status=0x{:08x} cur_tx=0x{:08x} \
-             mac_debug=0x{:08x} mmc_tx_frames={} mmc_tx_underflow={} tx_fifo_level={}\r\n",
-            dget(self.tx_base, self.tx_stride, i, 0),
+            "[s31-eth] tx timeout: tdes0=0x{:08x} dma=0x{:08x} debug=0x{:08x} cur_tx=0x{:08x}\r\n",
+            dget(self.tx_base, i, 0),
             rd(DMA_STATUS),
-            rd(DMA_CUR_TX_BUF_ADDR),
             rd(GMAC_DEBUG),
-            rd(MMC_TX_FRAMECOUNT_GB),
-            rd(MMC_TX_UNDERFLOW),
-            (rd(DMA_STATUS) >> 16) & 0x1ff
+            rd(DMA_CUR_TX_BUF_ADDR)
         ));
         false
-    }
-
-    /// Samples the transmit state for ~80 ms: if `GMAC_DEBUG` keeps changing,
-    /// the MAC's transmit side is clocked and only the frame hand-over is
-    /// wrong; a frozen value means the MAC never gets a tx clock.
-    fn trace_tx(&mut self) {
-        let mut line = alloc::string::String::new();
-        for n in 0..8 {
-            line.push_str(&alloc::format!(
-                " {n}:{:08x}/{:08x}",
-                rd(GMAC_DEBUG),
-                rd(DMA_STATUS)
-            ));
-            axtask::sleep(Duration::from_millis(10));
-        }
-        log(&alloc::format!(
-            "[s31-eth] tx trace (debug/status):{line} mmc_frames={}\r\n",
-            rd(MMC_TX_FRAMECOUNT_GB)
-        ));
     }
 
     /// Queues one frame and waits for the DMA to release the descriptor.
@@ -899,54 +773,34 @@ impl Eth {
         let Some(i) = self.start_tx(frame) else {
             return false;
         };
-        if self.tx_errors == 0 {
-            self.trace_tx();
-        }
-        if self.wait_tx(i, 4) {
-            return true;
-        }
-        // Keep the serial log usable while the transmit path is dormant.
-        if self.tx_errors <= 2 {
-            log(&alloc::format!(
-                "[s31-eth] tx timeout: tdes0=0x{:08x} dma_status=0x{:08x} cur_tx=0x{:08x} \
-                 mac_debug=0x{:08x} mac_ctrl=0x{:08x}\r\n",
-                dget(self.tx_base, self.tx_stride, i, 0),
-                rd(DMA_STATUS),
-                rd(DMA_CUR_TX_BUF_ADDR),
-                rd(GMAC_DEBUG),
-                rd(GMAC_CONTROL)
-            ));
-        }
-        false
+        self.wait_tx(i, 4)
     }
 
     /// Returns one received frame, copying it into `out`.
     pub fn poll_rx(&mut self, out: &mut [u8]) -> Option<usize> {
         let i = self.rx_cur;
-        let des0 = dget(self.rx_base, self.rx_stride, i, 0);
+        let des0 = dget(self.rx_base, i, 0);
         if des0 & DES0_OWN != 0 {
             return None;
         }
+        dma_fence();
+        // With automatic stripping disabled the reported length includes FCS.
         let len = ((des0 & DES0_FL_MASK) >> DES0_FL_SHIFT) as usize;
-        let ok = des0 & DES0_ES == 0 && des0 & DES0_LS != 0 && len <= BUF_SIZE;
-
-        let va = self.rx_buf_vaddr + i * BUF_SIZE;
-        let copy = len.min(out.len());
-        if ok && copy > 0 {
+        let ok = des0 & (DES0_ES | DES0_FS | DES0_LS) == (DES0_FS | DES0_LS)
+            && (18..=BUF_SIZE).contains(&len)
+            && len - 4 <= out.len();
+        if ok {
+            let va = self.rx_buf_vaddr + i * BUF_SIZE;
             unsafe {
-                core::ptr::copy_nonoverlapping(va as *const u8, out.as_mut_ptr(), copy);
+                core::ptr::copy_nonoverlapping(va as *const u8, out.as_mut_ptr(), len - 4);
             }
         }
 
-        // Re-arm the descriptor before the next poll.  The chained next
-        // address stays as the ring walk depends on it.
-        let buf = self.rx_buf_paddr + i * BUF_SIZE;
-        let next = self.rx_ring_paddr + self.rx_stride * i;
-        dset(self.rx_base, self.rx_stride, i, 3, next as u32);
-        dset(self.rx_base, self.rx_stride, i, 2, buf as u32);
-        dset(self.rx_base, self.rx_stride, i, 1, BUF_SIZE as u32 | ERDES1_SAC);
-        dset(self.rx_base, self.rx_stride, i, 0, DES0_OWN);
-        wr(DMA_RCV_POLL_DEMAND, 1);
+        // RDES1..3 stay intact, including the link to the next descriptor.
+        dma_fence();
+        dset(self.rx_base, i, 0, DES0_OWN);
+        dma_fence();
+        wr(DMA_RCV_POLL_DEMAND, 0);
         self.rx_cur = (i + 1) % RX_DESCS;
 
         if !ok {
@@ -957,314 +811,42 @@ impl Eth {
             return None;
         }
         self.rx_frames += 1;
-        Some(copy)
+        Some(len - 4)
     }
 
-    /// Samples the TXC (GPIO13) and RXC (GPIO14) pad levels: a static level
-    /// means the CNNT clock generator (TXC) or the PHY link clock (RXC) is not
-    /// running, which would leave the MAC's frame engine without a clock.
-    fn probe_pad_clock(&mut self) {
-        const GPIO_IN: usize = GPIO_BASE + 0x64;
-        let mut tx_edges = 0u32;
-        let mut rx_edges = 0u32;
-        let mut last = rd(GPIO_IN);
-        for _ in 0..20_000 {
-            let v = rd(GPIO_IN);
-            if (v ^ last) & (1 << 13) != 0 {
-                tx_edges += 1;
-            }
-            if (v ^ last) & (1 << 14) != 0 {
-                rx_edges += 1;
-            }
-            last = v;
-            core::hint::spin_loop();
-        }
-        log(&alloc::format!(
-            "[s31-eth] pad clock: txc_edges={tx_edges} rxc_edges={rx_edges} in=0x{last:08x} \
-             tx_ctrl=0x{:08x} rx_ctrl=0x{:08x}\r\n",
-            rd(CNNT_TX_CTRL),
-            rd(CNNT_RX_CTRL)
-        ));
-    }
-
-    /// Sweeps the clock/reset gate bits of the two EMAC control registers that
-    /// the driver does not use, looking for the one that brings the frame
-    /// engine alive (both directions are dead, so the MAC clock domain is the
-    /// prime suspect).
-    fn probe_clock_gates(&mut self) {
-        let hp = rd(HP_SYS_EMAC_CTRL0);
-        let cnnt = rd(CNNT_HP_EMAC_CTRL);
-        log(&alloc::format!(
-            "[s31-eth] gates: hp=0x{hp:08x} cnnt=0x{cnnt:08x} ref=0x{:08x}\r\n",
-            rd(CNNT_EMAC_REF_CTRL)
-        ));
-
-        let mut frame = [0u8; 64];
-        frame[0..6].fill(0xff);
-        frame[6..12].copy_from_slice(&self.mac);
-        for (i, b) in frame.iter_mut().enumerate().skip(12) {
-            *b = i as u8;
-        }
-
-        for (reg, name, base) in [
-            (HP_SYS_EMAC_CTRL0, "hp", hp),
-            (CNNT_HP_EMAC_CTRL, "cnnt", cnnt),
-        ] {
-            for bit in 0..12u32 {
-                if base & (1 << bit) != 0 {
-                    continue;
-                }
-                wr(reg, base | (1 << bit));
-                self.tx_ring_init();
-                wr(DMA_TX_BASE_ADDR, self.tx_ring_paddr as u32);
-                wr(DMA_CONTROL, rd(DMA_CONTROL) | DMA_OP_FTF);
-                for _ in 0..100_000 {
-                    if rd(DMA_CONTROL) & DMA_OP_FTF == 0 {
-                        break;
-                    }
-                    core::hint::spin_loop();
-                }
-                let _ = self.start_tx(&frame);
-                axtask::sleep(Duration::from_millis(20));
-                let tx = rd(MMC_TX_FRAMECOUNT_GB);
-                let rx = rd(MMC_RX_FRAMECOUNT_GB);
-                if tx != 0 || rx != 0 {
-                    log(&alloc::format!(
-                        "[s31-eth] gates: {name} bit {bit} -> tx={tx} rx={rx} mac_debug=0x{:08x}\r\n",
-                        rd(GMAC_DEBUG)
-                    ));
-                }
-                dset(self.tx_base, self.tx_stride, 0, 0, 0);
-                self.tx_head = 0;
-                wr(reg, base);
-            }
-        }
-        // Leave the ref clock gate on, as the Linux clock framework would.
-        wr(CNNT_EMAC_REF_CTRL, rd(CNNT_EMAC_REF_CTRL) | (1 << 2));
-        log("[s31-eth] gates: sweep done\r\n");
-    }
-
-    /// Sweeps the DMA transmit modes (threshold and the three candidate
-    /// store-and-forward bit positions) and reports whether any of them makes
-    /// the MAC transmit a frame.
-    fn probe_tx_mode(&mut self) {
-        // Base: start TX/RX DMA + 128-byte RX threshold, no TSF bit.
-        let base = (DMA_OP_SR | DMA_OP_ST | DMA_OP_RTC_128) as u32;
-        let modes = [
-            (0u32, "thresh"),
-            (1 << 21, "sf21"),
-            (1 << 24, "sf24"),
-            (1 << 25, "sf25"),
-            (1 << 2, "osf"),
-            ((1 << 21) | (1 << 2), "sf21+osf"),
-        ];
-        let mut frame = [0u8; 64];
-        for b in frame.iter_mut().take(6) {
-            *b = 0xff;
-        }
-        frame[6..12].copy_from_slice(&self.mac);
-        for (i, b) in frame.iter_mut().enumerate().skip(12) {
-            *b = i as u8;
-        }
-
-        for (bits, name) in modes {
-            wr(DMA_CONTROL, base | bits);
-            self.tx_ring_init();
-            wr(DMA_TX_BASE_ADDR, self.tx_ring_paddr as u32);
-            wr(DMA_CONTROL, (base | bits) | DMA_OP_FTF);
-            for _ in 0..100_000 {
-                if rd(DMA_CONTROL) & DMA_OP_FTF == 0 {
-                    break;
-                }
-                core::hint::spin_loop();
-            }
-            wr(DMA_CONTROL, base | bits);
-
-            let queued = self.start_tx(&frame);
-            axtask::sleep(Duration::from_millis(20));
-            log(&alloc::format!(
-                "[s31-eth] tx mode {name}: queued={queued:?} op=0x{:08x} mac_debug=0x{:08x} \
-                 mmc_frames={} tdes0=0x{:08x}\r\n",
-                rd(DMA_CONTROL),
-                rd(GMAC_DEBUG),
-                rd(MMC_TX_FRAMECOUNT_GB),
-                dget(self.tx_base, self.tx_stride, 0, 0)
-            ));
-            dset(self.tx_base, self.tx_stride, 0, 0, 0);
-            self.tx_head = 0;
-        }
-    }
-
-    /// Tries the TX clock input routings on the live chip and reports whether
-    /// the MAC transmits for any of them.  The vendor device tree does not
-    /// touch the TX clock matrix input at all (the glue feeds the MAC from the
-    /// internal EMAC_REF), so "default" is the reference case.
-    fn probe_tx_clock(&mut self) {
-        // GPIO_FUNC_IN_SEL of matrix signal 185 (GMAC_TX_CLK_PAD_IN).
-        const IN_SEL_185: usize = GPIO_FUNC_IN_SEL + 4 * SIG_GMAC_TX_CLK as usize;
-        let variants = [
-            (None, "default"),
-            (Some(IN_SEL_IOMUX), "iomux"),
-            (Some(IN_SEL_MATRIX | 13), "matrix13"),
-        ];
-        let mut frame = [0u8; 64];
-        for b in frame.iter_mut().take(6) {
-            *b = 0xff;
-        }
-        frame[6..12].copy_from_slice(&self.mac);
-        for (i, b) in frame.iter_mut().enumerate().skip(12) {
-            *b = i as u8;
-        }
-
-        // Vendor glue value: only the 180 degree variant of the TX clock.
-        let base = rd(CNNT_TX_CTRL) & !((1 << 0) | (1 << 2) | (1 << 3));
-        wr(CNNT_TX_CTRL, base | (1 << 3));
-
-        for (sel, name) in variants {
-            if let Some(v) = sel {
-                wr(IN_SEL_185, v);
-            }
-
-            // Fresh ring and empty FIFO for every attempt.
-            self.tx_ring_init();
-            wr(DMA_TX_BASE_ADDR, self.tx_ring_paddr as u32);
-            wr(DMA_CONTROL, rd(DMA_CONTROL) | DMA_OP_FTF);
-            for _ in 0..100_000 {
-                if rd(DMA_CONTROL) & DMA_OP_FTF == 0 {
-                    break;
-                }
-                core::hint::spin_loop();
-            }
-
-            let queued = self.start_tx(&frame);
-            axtask::sleep(Duration::from_millis(20));
-            log(&alloc::format!(
-                "[s31-eth] tx clk in={name}: queued={queued:?} in185=0x{:08x} \
-                 mac_debug=0x{:08x} mmc_frames={} tdes0=0x{:08x}\r\n",
-                rd(IN_SEL_185),
-                rd(GMAC_DEBUG),
-                rd(MMC_TX_FRAMECOUNT_GB),
-                dget(self.tx_base, self.tx_stride, 0, 0)
-            ));
-            dset(self.tx_base, self.tx_stride, 0, 0, 0);
-            self.tx_head = 0;
-        }
-
-        // Long frame, threshold mode: if the DMA really reads memory, its
-        // current-buffer pointer walks through the 1536-byte buffer; a frozen
-        // pointer means the DMA never got the data out of the buffer.
-        let mut big = [0u8; 1500];
-        big[0..6].fill(0xff);
-        big[6..12].copy_from_slice(&self.mac);
-        for (i, b) in big.iter_mut().enumerate().skip(12) {
-            *b = i as u8;
-        }
-        self.tx_ring_init();
-        wr(DMA_TX_BASE_ADDR, self.tx_ring_paddr as u32);
-        wr(DMA_CONTROL, (rd(DMA_CONTROL) & !DMA_OP_TSF) | DMA_OP_FTF);
-        for _ in 0..100_000 {
-            if rd(DMA_CONTROL) & DMA_OP_FTF == 0 {
-                break;
-            }
-            core::hint::spin_loop();
-        }
-        let queued = self.start_tx(&big);
-        let mut cur = alloc::string::String::from(" cur_tx:");
-        for _ in 0..5 {
-            axtask::sleep(Duration::from_millis(5));
-            cur.push_str(&alloc::format!(" {:08x}", rd(DMA_CUR_TX_BUF_ADDR)));
-        }
-        log(&alloc::format!(
-            "[s31-eth] big frame 1500: queued={queued:?}{cur} mac_debug=0x{:08x} \
-             mmc_frames={} tdes0=0x{:08x}\r\n",
-            rd(GMAC_DEBUG),
-            rd(MMC_TX_FRAMECOUNT_GB),
-            dget(self.tx_base, self.tx_stride, 0, 0)
-        ));
-        dset(self.tx_base, self.tx_stride, 0, 0, 0);
-        self.tx_head = 0;
-    }
-
-    /// MAC loopback test of the descriptor rings, independent of the PHY.
+    /// Require a completed transmission and the exact frame, excluding FCS.
     pub fn loopback_selftest(&mut self) -> bool {
-        log("[s31-eth] loopback selftest: TX ring -> MAC -> RX ring\r\n");
-        log(&alloc::format!(
-            "[s31-eth] mmc before: ctrl=0x{:08x} tx_frames={} rx_frames={} rdes0=0x{:08x}\r\n",
-            rd(MMC_CONTROL),
-            rd(MMC_TX_FRAMECOUNT_GB),
-            rd(MMC_RX_FRAMECOUNT_GB),
-            dget(self.rx_base, self.rx_stride, 0, 0)
-        ));
-        self.probe_pad_clock();
-        self.probe_tx_mode();
-        self.probe_clock_gates();
-        axtask::sleep(Duration::from_millis(300));
-        log(&alloc::format!(
-            "[s31-eth] mmc after:  tx_frames={} rx_frames={} rdes0=0x{:08x} cur_rx=0x{:08x}\r\n",
-            rd(MMC_TX_FRAMECOUNT_GB),
-            rd(MMC_RX_FRAMECOUNT_GB),
-            dget(self.rx_base, self.rx_stride, 0, 0),
-            rd(DMA_CUR_RX_BUF_ADDR)
-        ));
-        let mut ctrl = rd(GMAC_CONTROL);
-        ctrl |= MAC_LM;
-        wr(GMAC_CONTROL, ctrl);
-
         let mut frame = [0u8; 64];
-        for b in frame.iter_mut().take(6) {
-            *b = 0xff;
-        }
+        frame[..6].copy_from_slice(&self.mac);
         frame[6..12].copy_from_slice(&self.mac);
-        frame[12] = (ETH_TYPE_TEST >> 8) as u8;
-        frame[13] = ETH_TYPE_TEST as u8;
-        for (i, b) in frame.iter_mut().enumerate().skip(14) {
-            *b = i as u8;
+        frame[12..14].copy_from_slice(&ETH_TYPE_TEST.to_be_bytes());
+        for (i, byte) in frame.iter_mut().enumerate().skip(14) {
+            *byte = i as u8;
         }
 
+        let ctrl = rd(GMAC_CONTROL);
+        wr(GMAC_CONTROL, ctrl | MAC_LM | MAC_DM);
         let sent = self.send_frame(&frame);
-        let mut buf = [0u8; 1600];
-        let mut got = None;
+        let mut buf = [0u8; BUF_SIZE];
+        let mut matched = false;
         for _ in 0..20 {
-            if let Some(len) = self.poll_rx(&mut buf) {
-                if len >= 14 && u16::from_be_bytes([buf[12], buf[13]]) == ETH_TYPE_TEST {
-                    let mut same = true;
-                    for i in 14..64.min(len) {
-                        if buf[i] != frame[i] {
-                            same = false;
-                            break;
-                        }
-                    }
-                    got = Some((len, same));
-                    break;
-                }
+            if self.poll_rx(&mut buf) == Some(frame.len()) && buf[..frame.len()] == frame {
+                matched = true;
+                break;
             }
             axtask::sleep(Duration::from_millis(1));
         }
-
-        let mut ctrl = rd(GMAC_CONTROL);
-        ctrl &= !MAC_LM;
         wr(GMAC_CONTROL, ctrl);
-
-        match got {
-            Some((len, true)) => {
-                log(&alloc::format!(
-                    "[s31-eth] loopback OK: sent 64 bytes, got {len} bytes, payload matches\r\n"
-                ));
-                sent
-            }
-            Some((len, false)) => {
-                log(&alloc::format!(
-                    "[s31-eth] loopback payload mismatch ({len} bytes)\r\n"
-                ));
-                false
-            }
-            None => {
-                log(&alloc::format!(
-                    "[s31-eth] loopback FAILED (tx={sent}) dma_status=0x{:08x}\r\n",
-                    rd(DMA_STATUS)
-                ));
-                false
-            }
+        if sent && matched {
+            log("[s31-eth] loopback OK: 64 bytes, full frame matches\r\n");
+            true
+        } else {
+            log(&alloc::format!(
+                "[s31-eth] loopback FAILED (tx={sent}, match={matched}) dma=0x{:08x} cur_rx=0x{:08x}\r\n",
+                rd(DMA_STATUS),
+                rd(DMA_CUR_RX_BUF_ADDR)
+            ));
+            false
         }
     }
 }
@@ -1338,7 +920,7 @@ fn build_dhcp_discover(mac: [u8; 6], xid: u32, out: &mut [u8]) -> usize {
     o + 1
 }
 
-fn decode_frame(frame: &[u8]) {
+fn decode_frame(frame: &[u8], xid: u32, mac: [u8; 6]) {
     if frame.len() < 14 {
         return;
     }
@@ -1369,17 +951,34 @@ fn decode_frame(frame: &[u8]) {
         ETH_TYPE_IPV4 if frame.len() >= 42 => {
             let ip = 14;
             let proto = frame[ip + 9];
-            let src_ip = [frame[ip + 12], frame[ip + 13], frame[ip + 14], frame[ip + 15]];
+            let src_ip = [
+                frame[ip + 12],
+                frame[ip + 13],
+                frame[ip + 14],
+                frame[ip + 15],
+            ];
             let ihl = (frame[ip] & 0x0f) as usize * 4;
-            if proto == 17 && frame.len() >= ip + ihl + 8 {
+            if frame[ip] >> 4 == 4 && ihl >= 20 && proto == 17 && frame.len() >= ip + ihl + 8 {
                 let udp = ip + ihl;
                 let sport = u16::from_be_bytes([frame[udp], frame[udp + 1]]);
                 let dport = u16::from_be_bytes([frame[udp + 2], frame[udp + 3]]);
-                if dport == 68 && frame.len() >= udp + 8 + 244 {
-                    let dh = udp + 8;
-                    let yiaddr = [frame[dh + 16], frame[dh + 17], frame[dh + 18], frame[dh + 19]];
+                let dh = udp + 8;
+                if sport == 67
+                    && dport == 68
+                    && frame.len() >= dh + 240
+                    && frame[dh] == 2
+                    && frame[dh + 4..dh + 8] == xid.to_be_bytes()
+                    && frame[dh + 28..dh + 34] == mac
+                    && frame[dh + 236..dh + 240] == [0x63, 0x82, 0x53, 0x63]
+                {
+                    let yiaddr = [
+                        frame[dh + 16],
+                        frame[dh + 17],
+                        frame[dh + 18],
+                        frame[dh + 19],
+                    ];
                     log(&alloc::format!(
-                        "[s31-eth]   DHCP reply from {}.{}.{}.{}: offered {}.{}.{}.{}\r\n",
+                        "[s31-eth]   DHCP reply from {}.{}.{}.{}: yiaddr {}.{}.{}.{}\r\n",
                         src_ip[0],
                         src_ip[1],
                         src_ip[2],
@@ -1423,9 +1022,7 @@ fn eth_task() {
         return;
     };
 
-    if !eth.loopback_selftest() {
-        log("[s31-eth] TX does not start on this silicon revision; RX ring stays armed\r\n");
-    }
+    eth.loopback_selftest();
 
     log(&alloc::format!(
         "[s31-eth] link={} speed={} RGSMIIIS=0x{:08x}\r\n",
@@ -1434,32 +1031,39 @@ fn eth_task() {
         rd(GMAC_RGSMIIIS)
     ));
 
-    let mut ms = 0u32;
-    let mut xid = 0x5331_0001u32;
+    let mut next_discover = 0;
+    let mut xid = 0x5331_0000u32;
     let mut buf = [0u8; 1600];
     let mut frame = [0u8; 512];
     loop {
         eth.poll_link();
 
         // One DISCOVER every 3 seconds while the link is up.
-        if eth.link_up && ms % 3000 < 2 {
-            let len = build_dhcp_discover(eth.mac, xid, &mut frame);
+        let now = axhal::time::monotonic_time_nanos();
+        if eth.link_up && now >= next_discover {
+            next_discover = now + 3_000_000_000;
             xid = xid.wrapping_add(1);
+            let len = build_dhcp_discover(eth.mac, xid, &mut frame);
             let ok = eth.send_frame(&frame[..len]);
             log(&alloc::format!(
-                "[s31-eth] DHCP DISCOVER sent ({len} bytes, tx {}), tx={} err={}\r\n",
+                "[s31-eth] DHCP DISCOVER ({len} bytes, tx {}), tx={} err={} rx={} rx_err={}\r\n",
                 if ok { "done" } else { "failed" },
                 eth.tx_frames,
-                eth.tx_errors
+                eth.tx_errors,
+                eth.rx_frames,
+                eth.rx_errors
             ));
         }
 
-        while let Some(len) = eth.poll_rx(&mut buf) {
-            decode_frame(&buf[..len]);
+        // Bound work per tick even on a busy broadcast segment.
+        for _ in 0..RX_DESCS {
+            let Some(len) = eth.poll_rx(&mut buf) else {
+                break;
+            };
+            decode_frame(&buf[..len], xid, eth.mac);
         }
 
         axtask::sleep(Duration::from_millis(2));
-        ms += 2;
     }
 }
 
