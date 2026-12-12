@@ -2,13 +2,26 @@
 
 把 [StarryOS](https://github.com/Starry-OS/StarryOS) 移植到 ESP32-S31（RV32，Sv32 MMU，16 MiB PSRAM）的过程记录。
 
-> **要直接复现，请看可复现构建包**
-> [XiaoZi-Li/StarryOS-ESP32S31](https://github.com/XiaoZi-Li/StarryOS-ESP32S31)：
-> 完整补丁、构建 / 刷写脚本与验证步骤。本仓库只保留逐日过程记录。
+## 阶段三 · 复测与源码入口
+
+**已刷双核网络版**：从[板端仓库下载离线复测手册](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/raw/refs/heads/main/docs/stage3-retest.html)，
+保存后用浏览器打开。若单独下载，请在手册顶部填写板端仓库目录。
+电脑 USB-C 接 UART，RJ45 网线直连，电脑 `192.168.1.50/24`，板端 `192.168.1.51/24`。
+串口使用 115200 8N1，HTTP 与公钥 SSH 开机启动。
+
+| 仓库 | 职责与文件 |
+|---|---|
+| 本仓库 StarryOS-ESP32S31-port | 保存移植思路、失败现象、修复和真机数据。[实验 10](stage2-riscv32/experiment-10-smp-hart0.md) 第 10.4 节说明最小 loader 和双 hart OpenSBI，第十一节说明网络栈、双核压力测试和同板对照。 |
+| [StarryOS-ESP32S31](https://github.com/XiaoZi-Li/StarryOS-ESP32S31) | 提供可应用到固定上游版本的基础和增量补丁、构建及刷写脚本、网络根盘生成器、压测源码和复测手册。[阶段三构建](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/blob/main/REPRODUCE.md#阶段三双核网络版) 使用 `STAGE3=1` 和本地密钥。 |
+
+在本仓库的 [kernel/src 快照](stage2-riscv32/patches/board-bringup/kernel/src) 中，
+`dma.rs` 负责 SRAM 分配和 PSRAM 缓存维护，`eth.rs` 配置 GMAC 与 YT8531，
+`net_s31.rs` 连接 axnet-ng，`ipi_test.rs` 检查双向核间中断。
+跨核定时器和协议栈修改见 [axtask 与 axnet-ng 快照](stage2-riscv32/patches/board-bringup)。
 
 > 本仓库是个人进展记录，不是 StarryOS 官方仓库。板子：ESP32-S31-Function-CoreBoard-1（模组 WROOM-3，16 MB Flash / 16 MB PSRAM）。
 
-## 直接复现（入口）
+## 阶段二 · 单核历史版本
 
 | 你要做什么 | 去哪里 |
 |---|---|
@@ -25,7 +38,7 @@
 |---|---|---|
 | 阶段一 | 硬件准备、跑通社区 Linux、弄清启动链路与内存布局 | **完成（2026-12-09）** |
 | 阶段二 | StarryOS 补 riscv32 支持，QEMU 跑通，再上板 | **完成（2026-12-10）**：QEMU riscv32 BusyBox shell 跑通；真机上电直接进入 BusyBox shell，可 fork/exec 外部命令（`uname`、`ls`、`cat`、`ps`、`free` 等），结果与板上 Linux 一致 |
-| 阶段三 | DMA / 千兆网口 / 双核 SMP | [真机测试与复现](stage2-riscv32/experiment-10-smp-hart0.md) |
+| 阶段三 | DMA / 千兆网口 / 双核 SMP | HTTP、SSH、双向 iperf3 和 300 轮双核压测已有[真机记录](stage2-riscv32/experiment-10-smp-hart0.md)。追加复测出现接收超时及串口停顿，稳定性待排查。 |
 
 阶段一的结论：板子上跑起了 annoyedmilk 的 Linux 7.3.7（Buildroot 2026.11，镜像 v1.0.0-rc3），串口进 shell，Wi-Fi 和 SSH 可用。启动链路和内存布局已用实机日志验证，见 `docs/`。
 

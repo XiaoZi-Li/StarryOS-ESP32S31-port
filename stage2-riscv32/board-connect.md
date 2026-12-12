@@ -1,6 +1,9 @@
 # 串口连接板子（StarryOS）
 
-板子现在跑的是 StarryOS，控制台是 **USB-UART**，不是 SSH。
+> **阶段三双核网络版**支持 USB-UART 与有线 SSH 公钥登录。请使用
+> [阶段三复测手册](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/blob/main/docs/stage3-retest.html)
+> （下载原始文件后打开）。本页下方保留阶段二的单核记录，`serial_board.ps1`
+> 用于监听输出，手动输入命令请用 PuTTY 等交互串口终端。
 
 ## 硬件连接
 
@@ -56,7 +59,7 @@ Linux starry 10.0.0 10.0.0 riscv32 GNU/Linux
 [`logs/board-rgb-heartbeat-20261210.log`](logs/board-rgb-heartbeat-20261210.log)
 （25 秒 49 次 RGB 心跳，颜色循环正常）。
 
-## 为什么现在不能 SSH
+## 阶段二为何只使用串口
 
 StarryOS 当前是阶段二的最小系统：
 
