@@ -154,5 +154,12 @@ pub fn init_vsock(mut vsock_devs: AxDeviceContainer<AxVsockDevice>) {
 
 /// Poll all network interfaces for new events.
 pub fn poll_interfaces() {
-    while get_service().poll(&mut SOCKET_SET.inner.lock()) {}
+    loop {
+        axhal::diag::inc_poll_iters();
+        axhal::diag::set_subphase(10);
+        if !get_service().poll(&mut SOCKET_SET.inner.lock()) {
+            break;
+        }
+    }
+    axhal::diag::set_subphase(11);
 }

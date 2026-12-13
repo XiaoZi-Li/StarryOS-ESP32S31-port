@@ -65,6 +65,7 @@ qemu = [
     "starry-kernel/dev-log",
 ]
 smp = ["axfeat/smp", "axplat-riscv64-visionfive2?/smp", "axplat-esp32s31?/smp"]
+net-diag = ["starry-kernel/net-diag"]
 
 vf2 = ["dep:axplat-riscv64-visionfive2", "axfeat/driver-sdmmc"]
 

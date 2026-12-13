@@ -185,11 +185,13 @@ fn log(msg: &str) {
 }
 
 static RX_IRQ_COUNT: AtomicUsize = AtomicUsize::new(0);
+static IRQ_ENTRIES: AtomicUsize = AtomicUsize::new(0);
 static RX_PENDING: AtomicBool = AtomicBool::new(false);
 // Only one consumer waits at a time (boot loopback, then the network worker).
 static RX_WAIT: SpinNoIrq<Option<Waker>> = SpinNoIrq::new(None);
 
 fn handle_rx_irq() {
+    IRQ_ENTRIES.fetch_add(1, Ordering::Relaxed);
     let status = rd(DMA_STATUS);
     // The DMA has a write-one-to-clear status register. In-band RGMII
     // link changes have a separate read-to-clear latch in the MAC.
@@ -223,6 +225,18 @@ pub fn enable_rx_irq() -> Option<usize> {
 /// Number of observed DMA RX-complete interrupts, including loopback.
 pub fn rx_irq_count() -> usize {
     RX_IRQ_COUNT.load(Ordering::Relaxed)
+}
+
+/// Total ISR entries, including storms from unhandled sources.
+#[cfg(feature = "net-diag")]
+pub fn irq_entries() -> usize {
+    IRQ_ENTRIES.load(Ordering::Relaxed)
+}
+
+/// Raw DMA status register, for the net-diag beacon only.
+#[cfg(feature = "net-diag")]
+pub fn dma_status() -> u32 {
+    rd(DMA_STATUS)
 }
 
 /// Wait for a receive notification or the next network timer deadline.
@@ -850,14 +864,23 @@ impl Eth {
 
     /// Queues one frame and waits for the DMA to release the descriptor.
     pub fn send_frame(&mut self, frame: &[u8]) -> bool {
+        #[cfg(feature = "net-diag")]
+        crate::net_diag::note_sp();
         let Some(i) = self.start_tx(frame) else {
             return false;
         };
-        self.wait_tx(i, 4)
+        #[cfg(feature = "net-diag")]
+        let started = crate::net_diag::now_ms();
+        let sent = self.wait_tx(i, 4);
+        #[cfg(feature = "net-diag")]
+        crate::net_diag::note_tx_send(crate::net_diag::now_ms().wrapping_sub(started), !sent);
+        sent
     }
 
     /// Returns one received frame, copying it into `out`.
     pub fn poll_rx(&mut self, out: &mut [u8]) -> Option<usize> {
+        #[cfg(feature = "net-diag")]
+        crate::net_diag::note_sp();
         let i = self.rx_cur;
         let des0 = dget(self.rx_base, i, 0);
         if des0 & DES0_OWN != 0 {
@@ -884,6 +907,8 @@ impl Eth {
         self.rx_cur = (i + 1) % RX_DESCS;
 
         if !ok {
+            #[cfg(feature = "net-diag")]
+            crate::net_diag::note_rx_error();
             self.rx_errors += 1;
             log(&alloc::format!(
                 "[s31-eth] rx error: rdes0=0x{des0:08x} len={len}\r\n"
@@ -891,6 +916,8 @@ impl Eth {
             return None;
         }
         self.rx_frames += 1;
+        #[cfg(feature = "net-diag")]
+        crate::net_diag::note_rx_frame();
         Some(len - 4)
     }
 

@@ -23,6 +23,8 @@ pub fn new_user_task(name: &str, mut uctx: UserContext, set_child_tid: usize) ->
 
             let thr = curr.as_thread();
             while !thr.pending_exit() {
+                #[cfg(feature = "esp32s31")]
+                crate::mm::sync_exec_pages_from_other_cpus();
                 let reason = uctx.run();
 
                 set_timer_state(&curr, TimerState::Kernel);
@@ -40,10 +42,19 @@ pub fn new_user_task(name: &str, mut uctx: UserContext, set_child_tid: usize) ->
                             // The S31 I-cache refills from PSRAM and fence.i
                             // does not invalidate it. Ask OpenSBI's vendor
                             // cache extension to write back the D-cache and
-                            // invalidate the I-cache for this page.
-                            let aspace = thr.proc_data.aspace.lock();
-                            if let Ok((pa, _, _)) = aspace.page_table().query(addr) {
-                                crate::mm::s31_icache_sync(pa.as_usize() & !0xfff, 0x1000);
+                            // invalidate the I-cache for this page, then hand
+                            // the page to the other hart so it drops its stale
+                            // lines before it next runs user code.
+                            let paddr = thr
+                                .proc_data
+                                .aspace
+                                .lock()
+                                .page_table()
+                                .query(addr)
+                                .ok()
+                                .map(|(pa, _, _)| pa.as_usize());
+                            if let Some(pa) = paddr {
+                                crate::mm::publish_exec_page(pa);
                             }
                         }
                         if !handled {
@@ -68,7 +79,15 @@ pub fn new_user_task(name: &str, mut uctx: UserContext, set_child_tid: usize) ->
                                 Signo::SIGBUS
                             }
                             ExceptionKind::Breakpoint => Signo::SIGTRAP,
-                            ExceptionKind::IllegalInstruction => Signo::SIGILL,
+                            ExceptionKind::IllegalInstruction => {
+                                #[cfg(feature = "esp32s31")]
+                                info!(
+                                    "illegal instruction at ip={:#x}, stval={:#x}",
+                                    uctx.ip(),
+                                    exc_info.stval
+                                );
+                                Signo::SIGILL
+                            }
                             _ => Signo::SIGTRAP,
                         };
                         raise_signal_fatal(SignalInfo::new_kernel(signo))

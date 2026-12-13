@@ -32,6 +32,8 @@ fn main() {
         starry_kernel::board::test_ipi();
         starry_kernel::board::spawn_led_task();
         starry_kernel::net_s31::init();
+        #[cfg(feature = "net-diag")]
+        starry_kernel::net_diag::init();
         run(include_str!("init-board.sh"));
         // The hello test exits; keep the board alive for the LED heartbeat.
         starry_kernel::board::park();

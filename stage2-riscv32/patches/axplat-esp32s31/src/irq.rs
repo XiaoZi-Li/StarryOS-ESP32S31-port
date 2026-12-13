@@ -72,6 +72,12 @@ fn clic_base() -> usize {
     phys_to_virt(pa!(CLIC_PADDR)).as_usize() + CLIC_CTRL_OFFSET
 }
 
+fn clic_readb(id: usize, byte_off: usize) -> u8 {
+    unsafe {
+        core::ptr::read_volatile((clic_base() + id * CLIC_INT_STRIDE + byte_off) as *const u8)
+    }
+}
+
 fn clic_writeb(id: usize, byte_off: usize, value: u8) {
     unsafe {
         core::ptr::write_volatile(
@@ -256,6 +262,22 @@ impl IrqIf for IrqIfImpl {
                     set_cpu_interrupt(TICK_SLOT, false);
                 } else if crate::config::plat::MAX_CPU_NUM > 1 {
                     set_cpu_interrupt(TICK_SLOT, true);
+                    crate::diag::note_pulse();
+                }
+                {
+                    let cpu = axplat::percpu::this_cpu_id();
+                    crate::diag::note_tick(cpu);
+                    let sie = unsafe {
+                        let s: usize;
+                        core::arch::asm!("csrr {}, sstatus", out(reg) s);
+                        (s & 2) != 0
+                    };
+                    crate::diag::note_irq_state(
+                        cpu,
+                        sie,
+                        clic_readb(IPI_CLIC_ID, CLIC_INT_IE) != 0,
+                        clic_readb(TICK_CLIC_ID, CLIC_INT_IE) != 0,
+                    );
                 }
                 let handler = TIMER_HANDLER.load(Ordering::Acquire);
                 if !handler.is_null() {

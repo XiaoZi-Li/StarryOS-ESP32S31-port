@@ -274,6 +274,7 @@ impl Device for EthernetDevice {
 
     fn recv(&mut self, buffer: &mut PacketBuffer<()>, timestamp: Instant) -> bool {
         loop {
+            axhal::diag::set_subphase(20);
             let rx_buf = match self.inner.receive() {
                 Ok(buf) => buf,
                 Err(err) => {
@@ -289,10 +290,13 @@ impl Device for EthernetDevice {
                 rx_buf.packet()
             );
 
+            axhal::diag::set_subphase(21);
             let result = self.handle_frame(rx_buf.packet(), buffer, timestamp);
+            axhal::diag::set_subphase(22);
             self.inner.recycle_rx_buffer(rx_buf).unwrap();
             if result {
                 if self.inner.irq_num().is_none() {
+                    axhal::diag::set_subphase(23);
                     self.poll_waiters.wake();
                 }
                 return true;

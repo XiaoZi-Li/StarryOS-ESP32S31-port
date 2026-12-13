@@ -27,6 +27,9 @@ pub mod eth;
 #[cfg(feature = "esp32s31")]
 pub mod net_s31;
 
+#[cfg(feature = "net-diag")]
+pub mod net_diag;
+
 mod config;
 mod file;
 mod mm;

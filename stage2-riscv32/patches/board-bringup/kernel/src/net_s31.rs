@@ -87,18 +87,23 @@ impl NetDriverOps for S31Nic {
             self.next_link_check = now + Duration::from_millis(500);
             if now >= self.next_report {
                 self.next_report = now + Duration::from_secs(10);
-                axhal::console::write_bytes(
-                    alloc::format!(
-                        "[s31-net] irq={} rx={} tx={} rxerr={} txerr={} free_pages={}\r\n",
-                        eth::rx_irq_count(),
-                        self.eth.rx_frames,
-                        self.eth.tx_frames,
-                        self.eth.rx_errors,
-                        self.eth.tx_errors,
-                        axalloc::global_allocator().available_pages()
-                    )
-                    .as_bytes(),
+                let free_pages = axalloc::global_allocator().available_pages();
+                #[cfg(feature = "net-diag")]
+                crate::net_diag::note_free_pages(free_pages);
+                #[cfg(feature = "net-diag")]
+                crate::net_diag::net_print_begin();
+                let msg = alloc::format!(
+                    "[s31-net] irq={} rx={} tx={} rxerr={} txerr={} free_pages={}\r\n",
+                    eth::rx_irq_count(),
+                    self.eth.rx_frames,
+                    self.eth.tx_frames,
+                    self.eth.rx_errors,
+                    self.eth.tx_errors,
+                    free_pages
                 );
+                axhal::console::write_bytes(msg.as_bytes());
+                #[cfg(feature = "net-diag")]
+                crate::net_diag::net_print_end();
             }
         }
         if !self.can_receive() {
@@ -172,9 +177,21 @@ pub fn init() {
 }
 
 fn network_task() {
+    #[cfg(feature = "net-diag")]
+    crate::net_diag::note_stack_top();
     loop {
+        #[cfg(feature = "net-diag")]
+        {
+            crate::net_diag::set_phase(1);
+            crate::net_diag::inc_poll();
+            crate::net_diag::note_sp();
+        }
         axnet::poll_interfaces();
+        #[cfg(feature = "net-diag")]
+        crate::net_diag::set_phase(2);
         // ARP expiry, TCP retransmits and a missed IRQ all need a deadline.
         eth::wait_rx(Duration::from_millis(10));
+        #[cfg(feature = "net-diag")]
+        crate::net_diag::set_phase(3);
     }
 }

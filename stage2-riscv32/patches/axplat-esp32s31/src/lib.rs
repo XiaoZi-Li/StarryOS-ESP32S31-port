@@ -7,6 +7,7 @@ extern crate axplat;
 
 mod boot;
 mod console;
+pub mod diag;
 mod init;
 #[cfg(feature = "irq")]
 mod irq;

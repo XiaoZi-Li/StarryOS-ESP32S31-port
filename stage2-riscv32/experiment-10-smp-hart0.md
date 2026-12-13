@@ -1,4 +1,4 @@
-# 实验 10：双核交接、睡眠唤醒与千兆以太网
+﻿# 实验 10：双核交接、睡眠唤醒与千兆以太网
 
 > 日期：2026-12-11 ~ 2026-12-12
 > 目标：让 OpenSBI 认两颗 hart，把 hart 0 从厂商射频固件里解放出来，并让它
@@ -551,3 +551,56 @@ MAC 收发错误，无法据此确定停顿发生的层次。持续接收稳定�
 HTTP、SSH、板内回环和 sleep 成功。单流 8 KiB、限速 10 Mbps、各 5 秒时
 接收 10.3 Mbps、发送 9.92 Mbps。复测命令、串口标志及恢复入口见
 [板端仓库的离线手册](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/blob/main/docs/stage3-retest.html)。
+
+## 十二、2026-12-13：不限速接收停顿的根因与修复
+
+### 定位手段
+
+新增 `net-diag` 特性：两个心跳任务分别钉在 CPU 0 / CPU 1，每秒直接写 UART0
+FIFO（`0x2038a000`，不经过 SBI、堆和锁），同时在 axhal / axplat / axnet /
+axtask / axcpu 里维护计数。卡住时逐秒对照：
+
+```
+@@0 up=... n=248/264 ph=2 sp=11 it=... ipi=511/512 ie=... s1=011 si=1 fx=0 th=15 rt=11/24 ...
+@@1 (缺失)
+```
+
+- CPU 1 心跳停写，CPU 0 仍活；网络工作线程停在 `ph=2`；
+- `ie==irq`，不是中断风暴；`si=1`（SIE 已开）、`s1=011`（CLIC IE16/IE17 已设）、
+  `th=15`、`rt=11`（tick 路由正常）；CPU 0 的 `pl` 继续增长；
+- 结论：副核 CLIC 停止投递时钟、IPI 与电平中断，`wfi` 永远不返回。
+
+另一个独立缺陷：`axruntime` 从未注册 IPI 处理函数（`axfeat/ipi` 未开），
+启动自检的 IPI 测试临时注册后又注销，跨核调度 IPI 全失效（`ipi=0/N`）；
+`axipi::init()` 只在副核调用，主核第一次发 IPI 即 panic
+（`Use uninitialized value: IpiEventQueue`）。
+
+### 修复
+
+| 位置 | 改动 |
+|---|---|
+| `kernel/Cargo.toml` | `esp32s31` 特性加入 `axfeat/ipi` |
+| `patches/axruntime/src/lib.rs` | 主核注册 IPI 处理前先 `axipi::init()` |
+| `patches/axtask/src/api.rs` | `run_idle`：CPU 0 仍 `wfi`，CPU 1 改 `spin_loop()`，副核 CLIC 失效时已就绪任务仍能运行 |
+| `kernel/src/mm/mod.rs`、`kernel/src/task/user.rs` | 可执行页逐页跨核 I-cache 同步；cache 扩展调用串行化（不改变停顿结论，仅修一致性隐患） |
+
+### 真机验证（`out/fix-20261213-092738.bin`，CRC32 `0x6a8ca8a7`）
+
+- 不限速单流 TCP（板端 server，`-P 1 -l 8192 -t 10`）：接收 3/3 通过
+  67.28 / 66.05 / 67.32 Mbps；发送 3/3 通过 46.05 / 45.81 / 45.99 Mbps；
+- 同轮 HTTP 10/10 = 200，SSH 公钥登录 `echo`/`uname`/`ps` 正常；
+- `smp_stress 300` PASS，串行 62.100 s、并行 31.109 s、1.99 倍、`20c29d34`；
+- 300 秒串口采集心跳连续，`rxerr=0 txerr=0`；
+- 诊断版另有 20/20 次不限速接收（61–68 Mbps）、1.15M 帧 0 错误、273 s 浸泡。
+
+### 仍存在的限制
+
+- 串口命令以 0.9 s 间隔连续灌入时，控制台会在第 17 条附近停显、心跳停止，
+  0.9 s→2.5 s 间隔后同一套命令 30/30 完成。输入速率与控制台唤醒路径待查。
+- 高负载后偶发用户进程 SIGILL/SIGSEGV（dropbear 子进程、`ps`），
+  与本轮停顿无直接关系，仍需定位用户态页面复用。
+
+- 2026-12-13 09:53 用发布补丁在干净目录重建同一内核并刷机，首条不限速接收
+  80.25 Mbps，第二条超时，随后 HTTP/SSH 不可达。说明上述修复显著降低触发
+  概率（诊断版 20/20、生产镜像 3/3 曾全过），但副核 CLIC 停投这一根因
+  尚未完全消除，演示前应复位并谨慎对待不限速测速。

@@ -114,8 +114,12 @@ fn led_task() {
     loop {
         let (r, g, b) = colors[(n as usize) % colors.len()];
         ws2812_write(r, g, b, 20);
+        #[cfg(feature = "net-diag")]
+        crate::net_diag::led_print_begin();
         let msg = alloc::format!("[s31-led] heartbeat {n}: rgb=({r},{g},{b})\r\n");
         axhal::console::write_bytes(msg.as_bytes());
+        #[cfg(feature = "net-diag")]
+        crate::net_diag::led_print_end();
         n += 1;
         axtask::sleep(Duration::from_millis(500));
     }
