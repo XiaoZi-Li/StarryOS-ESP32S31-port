@@ -1,6 +1,7 @@
 //! Connect the S31 GMAC to the same axnet-ng service used by socket syscalls.
 
 use alloc::{boxed::Box, sync::Arc};
+use core::sync::atomic::{AtomicU32, Ordering};
 use core::time::Duration;
 
 use axdriver::prelude::{
@@ -10,6 +11,69 @@ use axdriver::prelude::{
 use axhal::time::monotonic_time;
 
 use crate::eth::{self, Eth};
+
+/// Frame counters for the on-board status page (`/proc/s31net`).
+pub struct NetStats {
+    rx_packets: AtomicU32,
+    tx_packets: AtomicU32,
+    rx_bytes: AtomicU32,
+    tx_bytes: AtomicU32,
+    tx_errors: AtomicU32,
+}
+
+impl NetStats {
+    const fn new() -> Self {
+        Self {
+            rx_packets: AtomicU32::new(0),
+            tx_packets: AtomicU32::new(0),
+            rx_bytes: AtomicU32::new(0),
+            tx_bytes: AtomicU32::new(0),
+            tx_errors: AtomicU32::new(0),
+        }
+    }
+
+    fn record_rx(&self, len: usize) {
+        self.rx_packets.fetch_add(1, Ordering::Relaxed);
+        self.rx_bytes.fetch_add(len as u32, Ordering::Relaxed);
+    }
+
+    fn record_tx(&self, len: usize) {
+        self.tx_packets.fetch_add(1, Ordering::Relaxed);
+        self.tx_bytes.fetch_add(len as u32, Ordering::Relaxed);
+    }
+}
+
+pub static NET_STATS: NetStats = NetStats::new();
+
+/// Key/value snapshot read by the web dashboard's CGI script.
+pub fn stats_snapshot() -> alloc::string::String {
+    alloc::format!(
+        "rx_packets={}\ntx_packets={}\nrx_bytes={}\ntx_bytes={}\ntx_errors={}\n\
+         irq={}\nfree_pages={}\nprocs={}\n",
+        NET_STATS.rx_packets.load(Ordering::Relaxed),
+        NET_STATS.tx_packets.load(Ordering::Relaxed),
+        NET_STATS.rx_bytes.load(Ordering::Relaxed),
+        NET_STATS.tx_bytes.load(Ordering::Relaxed),
+        NET_STATS.tx_errors.load(Ordering::Relaxed),
+        eth::rx_irq_count(),
+        axalloc::global_allocator().available_pages(),
+        crate::task::tasks().len(),
+    )
+}
+
+/// JSON fields for `/proc/s31json`.
+pub fn json_fields() -> alloc::string::String {
+    alloc::format!(
+        "\"rx_packets\":{},\"tx_packets\":{},\"rx_bytes\":{},\"tx_bytes\":{},\
+         \"tx_errors\":{},\"irq\":{}",
+        NET_STATS.rx_packets.load(Ordering::Relaxed),
+        NET_STATS.tx_packets.load(Ordering::Relaxed),
+        NET_STATS.rx_bytes.load(Ordering::Relaxed),
+        NET_STATS.tx_bytes.load(Ordering::Relaxed),
+        NET_STATS.tx_errors.load(Ordering::Relaxed),
+        eth::rx_irq_count(),
+    )
+}
 
 struct S31Nic {
     eth: Eth,
@@ -115,6 +179,7 @@ impl NetDriverOps for S31Nic {
             .poll_rx(packet.raw_buf_mut())
             .ok_or(DevError::Again)?;
         packet.set_packet_len(len);
+        NET_STATS.record_rx(len);
         Ok(packet.into_buf_ptr())
     }
 
@@ -138,8 +203,10 @@ impl NetDriverOps for S31Nic {
         // The synchronous send copies into SRAM before this buffer is dropped.
         let packet = unsafe { NetBuf::from_buf_ptr(tx_buf) };
         if self.eth.send_frame(packet.packet()) {
+            NET_STATS.record_tx(packet.packet().len());
             Ok(())
         } else {
+            NET_STATS.tx_errors.fetch_add(1, Ordering::Relaxed);
             Err(DevError::Io)
         }
     }
