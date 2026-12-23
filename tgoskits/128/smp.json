@@ -1,0 +1,30 @@
+[
+  {
+    "boot": 1,
+    "rounds": 300,
+    "serial_ms": 66174,
+    "parallel_ms": 49756,
+    "ratio": 1.33,
+    "display": "1.32",
+    "checksum": "20c29d34",
+    "atomic": 8192,
+    "locked": 256,
+    "rc": 0,
+    "ping": "40 packets transmitted, 40 received, 0% packet loss",
+    "after_smp": true
+  },
+  {
+    "boot": 2,
+    "rounds": 300,
+    "serial_ms": 66747,
+    "parallel_ms": 49959,
+    "ratio": 1.336,
+    "display": "1.33",
+    "checksum": "20c29d34",
+    "atomic": 8192,
+    "locked": 256,
+    "rc": 0,
+    "ping": "40 packets transmitted, 40 received, 0% packet loss",
+    "after_smp": true
+  }
+]

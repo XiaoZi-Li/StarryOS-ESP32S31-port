@@ -1,0 +1,13 @@
+QEMU 11.1.4, virt, RV32, one hart, 32 MiB machine, 14.5 MiB managed
+Selected console output, program exited successfully
+[  0.068454 0 ax_runtime::thread::bootstrap:94] scheduler: creating task system for 1 CPUs
+[  0.129234 0:4294967296 ax_runtime::bootstrap:222] runtime console active: serial0, ttyS0
+[  0.153316 0:4294967296 ax_runtime::fs::block:508] mounted RV32 virt rootfs: paddr=0x80ce0000 size=0x21f000
+[  0.193344 0:4294967296 starry_kernel::pseudofs::dev::tty::serial:178] /dev/console bound to runtime console ttyS0
+RV32_USERSHELL_STARTED
+RV32_FILES_PIPE_EXIT_WAIT_OK
+Linux starry 10.0.0 10.0.0 riscv32 GNU/Linux
+MemTotal:             5888 kB
+MemFree:              3109 kB
+MemAvailable:         3693 kB
+RV32_STARRY_DONE

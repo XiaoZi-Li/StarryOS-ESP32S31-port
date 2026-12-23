@@ -4,11 +4,11 @@
 
 ## 2026-12-23 · tgoskits 新基线
 
-[串口、进程回收和指令缓存同步](tgoskits/README.md) 记录了子进程退出后 shell 卡住、默认 UART 中断停收和 RV32 用户栈对齐问题。
-[117 的实板复测](tgoskits/117/board.md)通过 24 组交替测试、4 次复位及 300 轮双核压测，串行 64.264 秒、并行 40.804 秒。
-[千兆网络与双核复测](tgoskits/120/README.md)记录了 119 的 1000 Mbps 协商、并行压测期间 40 次 ping、内存耗尽及 120 的改动。
-120 已实测 HTTP 首页与动态状态接口，双向 iperf3 中位数为板收 1.14、板发 1.31 Mbps，SSH 和高负载稳定性待验。
-[完整补丁和源码还原步骤](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/tree/main/patches/tgoskits) 在板级仓库。
+[128 实板验收](tgoskits/128/README.md)记录同一内核上自动启动的 HTTP 与 SSH、30 条用户态命令、300 轮双核压力测试和有线网络数据。
+[小内存下的换页对照实验](tgoskits/125/README.md)记录从握手超时、回收策略到管道申请失败的排查过程。
+[117 的复测](tgoskits/117/board.md)和[首次千兆接入](tgoskits/120/README.md)保留早期数据。
+
+复现请使用 [板级仓库的 tgoskits 补丁](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/tree/main/patches/tgoskits)。
 
 下文的双核网络版属于原 StarryOS 基线，实测成绩与上述新基线分开记录。
 

@@ -1,0 +1,62 @@
+{
+  "board": "ESP32-S31-Function-CoreBoard-1",
+  "build": 128,
+  "protocol": "TCP",
+  "client": "iperf 3.17.1",
+  "streams": 1,
+  "duration_s": 10,
+  "length": 8192,
+  "live_services": [
+    "HTTP",
+    "SSH"
+  ],
+  "source": "end.sum_received",
+  "results": {
+    "rx": {
+      "samples": [
+        {
+          "seconds": 10.8663,
+          "bytes": 4767744,
+          "mbps": 3.51012,
+          "reported_retransmits": 17
+        },
+        {
+          "seconds": 11.2668,
+          "bytes": 5103616,
+          "mbps": 3.62384,
+          "reported_retransmits": 9
+        },
+        {
+          "seconds": 11.4622,
+          "bytes": 5128192,
+          "mbps": 3.57921,
+          "reported_retransmits": 14
+        }
+      ],
+      "median_mbps": 3.57921
+    },
+    "tx": {
+      "samples": [
+        {
+          "seconds": 10.0006,
+          "bytes": 5603328,
+          "mbps": 4.48238,
+          "reported_retransmits": 0
+        },
+        {
+          "seconds": 10.0006,
+          "bytes": 5488640,
+          "mbps": 4.39066,
+          "reported_retransmits": 0
+        },
+        {
+          "seconds": 10.0009,
+          "bytes": 5537792,
+          "mbps": 4.42982,
+          "reported_retransmits": 0
+        }
+      ],
+      "median_mbps": 4.42982
+    }
+  }
+}
