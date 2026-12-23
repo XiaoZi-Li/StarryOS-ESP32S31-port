@@ -2,10 +2,11 @@
 
 把 [StarryOS](https://github.com/Starry-OS/StarryOS) 移植到 ESP32-S31（RV32，Sv32 MMU，16 MiB PSRAM）的过程记录。
 
-## 2026-12-22 · tgoskits 新基线
+## 2026-12-23 · tgoskits 新基线
 
-[116 实板记录与 117 实验](tgoskits/README.md) 记录了子进程退出后 shell 卡住、默认 UART 中断停收和 RV32 用户栈对齐问题。
-116 已通过串口和进程回归，交替压测仍有 1 次非法指令异常。117 仅完成构建，待实板复测。
+[串口、进程回收和指令缓存同步](tgoskits/README.md) 记录了子进程退出后 shell 卡住、默认 UART 中断停收和 RV32 用户栈对齐问题。
+[117 的实板复测](tgoskits/117/board.md)通过 24 组交替测试、4 次复位及 300 轮双核压测，串行 64.264 秒、并行 40.804 秒。
+[千兆网络与双核复测](tgoskits/120/README.md)记录了 119 的 1000 Mbps 协商、并行压测期间 40 次 ping、内存耗尽及 120 的改动。
 [完整补丁和源码还原步骤](https://github.com/XiaoZi-Li/StarryOS-ESP32S31/tree/main/patches/tgoskits) 在板级仓库。
 
 下文的双核网络版属于原 StarryOS 基线，实测成绩与上述新基线分开记录。
