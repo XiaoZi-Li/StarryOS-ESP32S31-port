@@ -1,0 +1,93 @@
+{
+  "unit": "Mbps",
+  "source": "end.sum_received.bits_per_second",
+  "test": {
+    "protocol": "TCP",
+    "streams": 1,
+    "block_size": 8192,
+    "duration_requested_sec": 10,
+    "client": "iperf3 3.17.1"
+  },
+  "runs": {
+    "Linux 7.3.7 board rx": {
+      "samples": [
+        {
+          "receiver_seconds": 9.9481,
+          "bytes": 110149632,
+          "mbps": 88.579
+        },
+        {
+          "receiver_seconds": 10.0021,
+          "bytes": 111542272,
+          "mbps": 89.2149
+        },
+        {
+          "receiver_seconds": 10.0485,
+          "bytes": 108240896,
+          "mbps": 86.1749
+        }
+      ],
+      "median_mbps": 88.579
+    },
+    "tgoskits 120 board rx": {
+      "samples": [
+        {
+          "receiver_seconds": 14.4633,
+          "bytes": 1261568,
+          "mbps": 0.6978
+        },
+        {
+          "receiver_seconds": 12.0843,
+          "bytes": 1753088,
+          "mbps": 1.1606
+        },
+        {
+          "receiver_seconds": 14.9332,
+          "bytes": 2121728,
+          "mbps": 1.1366
+        }
+      ],
+      "median_mbps": 1.1366
+    },
+    "Linux 7.3.7 board tx": {
+      "samples": [
+        {
+          "receiver_seconds": 10.0011,
+          "bytes": 41312256,
+          "mbps": 33.0462
+        },
+        {
+          "receiver_seconds": 10.001,
+          "bytes": 41918464,
+          "mbps": 33.5314
+        },
+        {
+          "receiver_seconds": 10.001,
+          "bytes": 41517056,
+          "mbps": 33.2102
+        }
+      ],
+      "median_mbps": 33.2102
+    },
+    "tgoskits 120 board tx": {
+      "samples": [
+        {
+          "receiver_seconds": 10.0002,
+          "bytes": 1302528,
+          "mbps": 1.042
+        },
+        {
+          "receiver_seconds": 10.0007,
+          "bytes": 1638400,
+          "mbps": 1.3106
+        },
+        {
+          "receiver_seconds": 10.0008,
+          "bytes": 1638400,
+          "mbps": 1.3106
+        }
+      ],
+      "median_mbps": 1.3106
+    }
+  }
+}
