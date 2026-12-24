@@ -84,3 +84,7 @@ done
 | [117/exec_cache.rs](117/exec_cache.rs) | `platforms/somehal/src/arch/riscv32/exec_cache.rs` |
 
 源码来自 [rcore-os/tgoskits](https://github.com/rcore-os/tgoskits/tree/e6d8b09a1760546b62490251bef758a941602e5c) 的 ESP32-S31 移植工作，保留相应组件的许可。
+
+## 132 阶段四音频与语音助手
+
+[132 实板交接](132/README.md)记录 ES8311、I2S/GDMA、同板 Linux 对照、录放音五轮、数字回环、低内存并发和本地问答。设计材料见 [132/design.md](132/design.md)，统计见 [132/results.json](132/results.json)。

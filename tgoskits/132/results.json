@@ -1,0 +1,204 @@
+{
+  "format": "S16_LE, mono, 16000 Hz, 32000 frames per capture",
+  "time_ranges": "min, median, max",
+  "linux_7_3_7": {
+    "rounds": 5,
+    "capture_us_with_200ms_settle": [
+      2200058,
+      2209970,
+      2209998
+    ],
+    "playback_us": [
+      2009661,
+      2009761,
+      2009790
+    ],
+    "loop_us_with_25ms_tail": [
+      1029701,
+      1029723,
+      1029760
+    ],
+    "compared": 76000,
+    "mismatches": 0,
+    "mic_peaks": [
+      221,
+      238,
+      1578
+    ],
+    "unique_captures": 5,
+    "wire_lag_samples": [
+      0
+    ]
+  },
+  "starry_131": {
+    "rounds": 5,
+    "capture_us_with_200ms_settle": [
+      2200368,
+      2201853,
+      2203981
+    ],
+    "playback_us": [
+      2000305,
+      2002670,
+      2003031
+    ],
+    "loop_us_with_25ms_tail": [
+      1025791,
+      1028377,
+      1028849
+    ],
+    "compared": 76000,
+    "mismatches": 0,
+    "mic_peaks": [
+      226,
+      238,
+      354
+    ],
+    "unique_captures": 5,
+    "wire_lag_samples": [
+      0
+    ]
+  },
+  "linux_voice": {
+    "synthetic_question": true,
+    "tx_done": [
+      {
+        "bytes": 76800,
+        "tx_us": 2409708
+      }
+    ]
+  },
+  "starry_131_voice": {
+    "synthetic_question": true,
+    "tx_done": [
+      {
+        "bytes": 76800,
+        "tx_us": 2401498
+      },
+      {
+        "bytes": 76800,
+        "tx_us": 2402757
+      }
+    ]
+  },
+  "starry_131_smp": {
+    "rounds": 30,
+    "serial_ms": 10088,
+    "parallel_ms": 14807,
+    "speedup": 0.68,
+    "checksum": "89bec11a",
+    "services": {
+      "rounds": 3,
+      "min_pages_sampled": 56,
+      "ssh_seconds": [
+        8.351,
+        6.493,
+        2.629
+      ]
+    }
+  },
+  "starry_132": {
+    "rounds": 5,
+    "capture_us_with_200ms_settle": [
+      2200021,
+      2200414,
+      2203654
+    ],
+    "playback_us": [
+      2000361,
+      2002112,
+      2003330
+    ],
+    "loop_us_with_25ms_tail": [
+      1025774,
+      1026407,
+      1029636
+    ],
+    "compared": 76000,
+    "mismatches": 0,
+    "mic_peaks": [
+      215,
+      224,
+      270
+    ],
+    "unique_captures": 5,
+    "wire_lag_samples": [
+      0
+    ]
+  },
+  "starry_132_mixed": {
+    "rounds": 5,
+    "capture_us_with_200ms_settle": [
+      2201714,
+      2202515,
+      2203543
+    ],
+    "playback_us": [
+      2000366,
+      2001460,
+      2009744
+    ],
+    "loop_us_with_25ms_tail": [
+      1025004,
+      1025649,
+      1029067
+    ],
+    "compared": 76000,
+    "mismatches": 0,
+    "mic_peaks": [
+      190,
+      233,
+      246
+    ],
+    "unique_captures": 5,
+    "wire_lag_samples": [
+      0
+    ]
+  },
+  "mixed_network": {
+    "rounds": 5,
+    "min_pages_sampled": 50,
+    "ssh_seconds": [
+      4.172,
+      3.237,
+      3.859,
+      3.704,
+      2.527
+    ]
+  },
+  "starry_132_smp": {
+    "rounds": 30,
+    "serial_ms": 9079,
+    "parallel_ms": 13913,
+    "speedup": 0.65,
+    "checksum": "89bec11a",
+    "services": {
+      "rounds": 3,
+      "min_pages_sampled": 63,
+      "ssh_seconds": [
+        6.88,
+        6.728,
+        2.371
+      ]
+    }
+  },
+  "starry_132_voice": {
+    "synthetic_question": true,
+    "tx_done": [
+      {
+        "bytes": 76800,
+        "tx_us": 2400446
+      },
+      {
+        "bytes": 76800,
+        "tx_us": 2403299
+      }
+    ]
+  },
+  "prior_failures": [
+    "128 concurrent SMP+SSH allocation 5136 bytes",
+    "130 RX descriptor prefetch at final period",
+    "Linux first fixture rejected non-SRAM allocation",
+    "131 concurrent audio+SSH failed on second cycle allocating 32768 bytes"
+  ]
+}
