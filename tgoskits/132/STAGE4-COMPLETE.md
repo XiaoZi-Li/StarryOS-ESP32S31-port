@@ -24,3 +24,8 @@ and digital loopback with 76,000 compared samples and zero mismatches. The
 connected J9 speaker produced the confirmed tone path. The local web page uses
 the board microphone and speaker while SenseVoice, Qwen3.5 and Chinese TTS run
 on the directly connected PC.
+
+
+## USB Host / UVC 试验补充
+
+阶段四归档现在还包含独立的 USB/UVC 试验镜像记录。USB OTG HS 根端口已在实板达到 High-Speed，UVC 已通过 RV32 构建并进入镜像。摄像头描述符和视频帧需要把设备直接插在开发板 USB Type-A 后再验收。详情见 [USB/UVC 试验交接](USB-HOST-UVC-TRIAL-20261227.md)。
