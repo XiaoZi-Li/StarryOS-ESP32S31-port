@@ -1,5 +1,11 @@
 # StarryOS on ESP32-S31
 
+## 最新、最完整进展
+
+当前完整交接在 [`stage4-complete-132`](https://github.com/XiaoZi-Li/StarryOS-ESP32S31-port/tree/stage4-complete-132) 分支。该分支包含 tgoskits 132 音频、阶段四复现材料、USB Host/UVC 试验和基线边界说明。`main` 主要保留阶段一到阶段三以及较早的 tgoskits 网络记录。
+
+开始复现前请先阅读 [`BASELINE-BOUNDARIES.md`](BASELINE-BOUNDARIES.md)，确认使用历史基线还是当前 tgoskits 基线。
+
 把 [StarryOS](https://github.com/Starry-OS/StarryOS) 移植到 ESP32-S31（RV32，Sv32 MMU，16 MiB PSRAM）的过程记录。
 
 ## 2026-12-23 · tgoskits 新基线
