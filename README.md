@@ -168,3 +168,6 @@ annoyedmilk 的 `coreboard1` 构建有千兆网口，但 rootfs 必须放在 U �
 ## 许可
 
 本仓库文档与脚本为个人产出。上游代码和镜像遵循各自许可证。
+
+
+基线边界说明见 [BASELINE-BOUNDARIES.md](BASELINE-BOUNDARIES.md)。历史 StarryOS / 原厂路线与当前 tgoskits 128/132 路线分开复现。
