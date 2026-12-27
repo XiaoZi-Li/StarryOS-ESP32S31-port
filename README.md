@@ -168,3 +168,7 @@ annoyedmilk 的 `coreboard1` 构建有千兆网口，但 rootfs 必须放在 U �
 ## 许可
 
 本仓库文档与脚本为个人产出。上游代码和镜像遵循各自许可证。
+
+
+基线边界说明见 [BASELINE-BOUNDARIES.md](BASELINE-BOUNDARIES.md)。当前阶段四内容请切换到 stage4-complete-132 分支。
+
