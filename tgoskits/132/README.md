@@ -4,7 +4,7 @@
 
 ## 现场和恢复
 
-- 当前目标 **132**，整片 SHA-256 为 `0c1bd5ced9d9ace5c24527df9a12fd7c0f8fe6e25059a72f997616190c516d19`，原 128 快照为 `3e6dd25a88682db5`。菜单 3 的默认目标仍为 116。用 `E:\ESP\S31\s31.cmd restore 0c1bd5ced9d9ace5` 离线预览，确需恢复时再加 `--write`。不需要为了试音重新刷板。
+- 当前目标 **132**，整片 SHA-256 为 `0c1bd5ced9d9ace5c24527df9a12fd7c0f8fe6e25059a72f997616190c516d19`，原 128 快照为 `3e6dd25a88682db5`。菜单 3 的默认目标为 132，菜单 7 为 USB/UVC 试验镜像，菜单 8 为 132 音频回退点。用 `E:\ESP\S31\s31.cmd restore 0c1bd5ced9d9ace5` 离线预览，确需恢复时再加 `--write`。不需要为了试音重新刷板。
 - WSL Ubuntu-22.04 独立工作区 `~/s31-audio/tgoskits`，分支 esp32s31-audio，从 128 实板 fdcca266 分出。a9fdaab3 是 131，693dd424 是 132。构建时 132 的修改在工作区，构建启动行显示上一个提交，随后原样提交。已验证 128 加完整补丁与 132 的 Git 树一致。未动原型工作区、旧 Windows 克隆、菜单基准或上游。音频原型和管道 PR 分开维护。
 - 132 的 payload 为 0xaff000 字节，SHA-256 为 `50ced4cfdd4e4ec93a288bdb8da794d4b10867cb39346e19e335769f47b35fe8`，CRC32 为 0x38f59b2e。PSRAM 根盘从 0x508e0000 开始，长 0x21f000。镜像、密钥、原始日志和整片一律留本机。构建在 `~/s31-audio/132`，同板测试 Linux 在 `~/s31-audio/linux-3`，该整片备份为 `999605011d7dd41f`，默认 Linux 菜单仍是原镜像。
 - 同板两系统均使用 `/bin/s31voice`，SHA-256 为 `0890072019fb14d5c5aca9140f7b7553bf60df2eef96d4ab59cf5e7222cd88a3`。Linux 为 7.3.7 的内存根盘加测试适配层，使用相同的 Rust 驱动核心。这里对比系统环境下的运行行为，不独立验证原厂 ALSA 驱动。
